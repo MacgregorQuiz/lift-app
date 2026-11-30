@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T20:58:58-05:00",
+  "updated": "2026-11-30T07:30:00-05:00",
   "days": [
     {
       "date": "2026-09-26",
@@ -995,17 +995,62 @@
       "steps": 5368,
       "activeKcal": 150,
       "hrv": 82.94,
-      "restingHR": 58
+      "restingHR": 58,
+      "sleepHours": 6.06,
+      "sleepScore": 69,
+      "bedtime": "2026-11-27T00:27:00-05:00",
+      "wakeTime": "2026-11-27T06:31:00-05:00",
+      "sleepDeepMin": 51,
+      "sleepRemMin": 128,
+      "sleepLightMin": 185,
+      "spo2": 99,
+      "respiratoryRate": 15
     },
     {
       "date": "2026-11-28",
-      "steps": 4486,
-      "activeKcal": 136
+      "steps": 4518,
+      "activeKcal": 137,
+      "hrv": 79.44,
+      "restingHR": 60,
+      "sleepHours": 4.23,
+      "sleepScore": 25,
+      "bedtime": "2026-11-28T03:41:00-05:00",
+      "wakeTime": "2026-11-28T08:21:00-05:00",
+      "sleepDeepMin": 37,
+      "sleepRemMin": 37,
+      "sleepLightMin": 179,
+      "spo2": 99,
+      "respiratoryRate": 15
     },
     {
       "date": "2026-11-29",
-      "steps": 1220,
-      "activeKcal": 53
+      "steps": 3336,
+      "activeKcal": 277,
+      "hrv": 67.77,
+      "restingHR": 46,
+      "sleepHours": 9.56,
+      "sleepScore": 97,
+      "bedtime": "2026-11-28T21:09:00-05:00",
+      "wakeTime": "2026-11-29T07:49:00-05:00",
+      "sleepDeepMin": 90,
+      "sleepRemMin": 132,
+      "sleepLightMin": 352,
+      "spo2": 98,
+      "respiratoryRate": 15
+    },
+    {
+      "date": "2026-11-30",
+      "hrv": 87.52,
+      "restingHR": 47,
+      "sleepHours": 7.78,
+      "sleepScore": 95,
+      "bedtime": "2026-11-29T22:29:00-05:00",
+      "wakeTime": "2026-11-30T06:36:00-05:00",
+      "sleepDeepMin": 64,
+      "sleepRemMin": 127,
+      "sleepLightMin": 275,
+      "spo2": 98,
+      "respiratoryRate": 15
     }
   ]
 }
