@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04T20:59:23-05:00",
+  "updated": "2026-12-05T07:30:00-05:00",
   "days": [
     {
       "date": "2026-09-26",
@@ -1087,9 +1087,22 @@
       "respiratoryRate": 15
     },
     {
+      "date": "2026-12-03",
+      "steps": 2472,
+      "activeKcal": 72,
+      "hrv": 65.94,
+      "restingHR": 47,
+      "spo2": 98,
+      "respiratoryRate": 15
+    },
+    {
       "date": "2026-12-04",
-      "steps": 661,
-      "activeKcal": 19
+      "steps": 3616,
+      "activeKcal": 97,
+      "hrv": 72.07,
+      "restingHR": 59,
+      "spo2": 99,
+      "respiratoryRate": 15
     }
   ]
 }
