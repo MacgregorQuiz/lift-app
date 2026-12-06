@@ -274,9 +274,10 @@ input[type=checkbox]{flex-shrink:0;width:20px;min-height:20px;accent-color:var(-
 .flo-tabs::-webkit-scrollbar{display:none}
 .flo-tabs .pill{flex:none;white-space:nowrap}
 .flo-main{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line);touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.flo-main img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.flo-main iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .flo-off{display:flex;align-items:center;justify-content:center;height:100%;color:var(--mu);font-size:14px}
-.flo-tag,.flo-clock{position:absolute;top:8px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+.flo-tag,.flo-clock{position:absolute;top:8px;z-index:2;pointer-events:none;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .flo-tag{left:8px;display:flex;align-items:center;gap:6px}
 .flo-clock{right:8px;font-variant-numeric:tabular-nums}
 .flo-dot{width:7px;height:7px;border-radius:50%;background:#ff453a;animation:floPulse 2s infinite}
@@ -284,6 +285,10 @@ input[type=checkbox]{flex-shrink:0;width:20px;min-height:20px;accent-color:var(-
 .flo-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:24px;line-height:1}
 .flo-nav.l{left:8px}.flo-nav.r{right:8px}
 .flo-meta{margin:8px 2px 10px}
+.flo-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px}
+.flo-row .flo-meta{margin:0;text-align:center;flex:1}
+.flo-livew{color:#ff453a;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.flo-badge{position:absolute;top:6px;left:6px;background:#ff453a;color:#fff;font-size:9px;font-weight:800;letter-spacing:.06em;padding:2px 5px;border-radius:4px;font-style:normal}
 .flo-live{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .flo-wall{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .flo-cell{position:relative;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:#000;min-height:0}
