@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09T20:59:34-05:00",
+  "updated": "2026-12-10T07:30:00-05:00",
   "days": [
     {
       "date": "2026-09-26",
@@ -1161,13 +1161,20 @@
     },
     {
       "date": "2026-12-08",
-      "steps": 1223,
-      "activeKcal": 36
+      "steps": 1423,
+      "activeKcal": 42,
+      "hrv": 73.31,
+      "restingHR": 46,
+      "spo2": 99
     },
     {
       "date": "2026-12-09",
-      "steps": 1214,
-      "activeKcal": 34
+      "steps": 4193,
+      "activeKcal": 138,
+      "hrv": 69.19,
+      "restingHR": 48,
+      "spo2": 98,
+      "respiratoryRate": 15
     }
   ]
 }
