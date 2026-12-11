@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-10T07:30:00-05:00",
+  "updated": "2026-12-11T07:35:00-05:00",
   "days": [
     {
       "date": "2026-09-26",
@@ -1174,7 +1174,30 @@
       "hrv": 69.19,
       "restingHR": 48,
       "spo2": 98,
-      "respiratoryRate": 15
+      "respiratoryRate": 15,
+      "sleepHours": 5.18,
+      "sleepScore": 59,
+      "bedtime": "2026-12-09T01:02:00-05:00",
+      "wakeTime": "2026-12-09T06:47:00-05:00",
+      "sleepDeepMin": 63,
+      "sleepRemMin": 74,
+      "sleepLightMin": 174
+    },
+    {
+      "date": "2026-12-10",
+      "steps": 3422,
+      "activeKcal": 107,
+      "hrv": 65.15,
+      "restingHR": 47,
+      "spo2": 99,
+      "respiratoryRate": 14,
+      "sleepHours": 8.74,
+      "sleepScore": 98,
+      "bedtime": "2026-12-09T22:05:00-05:00",
+      "wakeTime": "2026-12-10T07:05:00-05:00",
+      "sleepDeepMin": 73,
+      "sleepRemMin": 116,
+      "sleepLightMin": 335
     }
   ]
 }
