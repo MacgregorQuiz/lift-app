@@ -142,3 +142,14 @@ node tools/test-coaching-ui.cjs
 The UI test covers legacy saves, switching all three styles, customized routine restoration, reload persistence, preview/start agreement, preserving an active workout, completion, CSV output, and layouts at 320, 390, and 768 pixels. The offline test exercises service-worker installation and starting the complete Field Guide Upper A session without a connection, including its new plan module, targets and optional accessory label.
 
 The coaching UI test covers setup conflicts and confirmation, dated notes, health snapshots, separate equipment charts, explicit AI/Health sharing, filtered cloud payloads, and recovery after losing localStorage. The storage tests exercise localStorage/IndexedDB failures, restore safeguards, unverified sync status, secret-Gist validation, and separation of credentials from backup data.
+
+## Recovery-aware workout selection
+
+Lift picks the next workout for you (`recovery-plan.js`). It starts from your program's own order and only changes it when recovery says so.
+
+- **Muscle fatigue.** Every hard set (RIR 4 or less, or blank) adds fatigue to its muscle, plus a little to helpers: pressing loads triceps and front delts, pulling loads biceps. Fatigue fades over the muscle's recovery window: about 72 h for chest, back, quads, hamstrings and glutes, 60 h for shoulders, and 48 h for biceps, triceps, calves and abs. Leg-heavy activities such as hockey, running, cycling and skating count toward the legs; rowing and climbing count toward the back.
+- **Picking the day.** If the program's next day trains muscles that are on average at least 75% recovered (weighted by sets), it stays. Otherwise the core day whose muscles are clearly fresher, by at least 10 points, is chosen instead, with a small preference for days that have waited longest. If nearly everything is still recovering, the program's next day stays but Lift suggests easy cardio as an alternative.
+- **Adjusting the workout.** When a workout starts, any muscle below 60% recovered loses one set on its lifts (never below one set). Optional extras for that muscle are skipped for the day and can be added back with + Exercise. If today's sleep, HRV or resting-heart-rate readiness says "keep today easier", the last set of each isolation lift also comes off.
+- **Explanations.** The Train card says why it chose the workout ("Switched for recovery" when it changed the order), the Targets list shows trimmed and skipped lifts, and **Muscle recovery** shows every muscle's percentage and when it was last worked.
+
+These are practical recovery heuristics, not measurements of muscle damage. You can always start a different day from the Train screen.
