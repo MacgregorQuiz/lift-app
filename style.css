@@ -327,3 +327,11 @@ body.gym #timer{position:static;margin:8px 0 0;animation:none}
 .wl-ex:first-child{border-top:0}.wl-ex span:last-child{color:var(--mu);font-size:13px;text-align:right}.wl-ex:active{transform:none}
 .wl-note{margin:-4px 0 6px}
 .wl-spark{display:block;width:100%;height:40px;margin:10px 0 4px}
+
+/* compact routine editor */
+.edrow .edx{grid-column:1/-1;margin-top:2px}
+.edrow .edx>summary{list-style:none;cursor:pointer;color:var(--mu);font-size:13px;padding:6px 2px;display:flex;align-items:center;gap:6px}
+.edrow .edx>summary::-webkit-details-marker{display:none}.edrow .edx>summary::before{content:"▸";font-size:11px}.edrow .edx[open]>summary::before{content:"▾"}
+.edrow .edx[open]>summary{color:var(--tx)}
+.gm-lastnote{font-size:13.5px;color:#e8d9a8;background:rgba(255,216,77,.08);border-radius:10px;padding:8px 10px;margin:8px 0 2px}
+details.logm{margin-top:24px}details.logm>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between}details.logm>summary::-webkit-details-marker{display:none}details.logm>summary::after{content:"▸"}details.logm[open]>summary::after{content:"▾"}

@@ -35,6 +35,7 @@ const Gym=(()=>{
   <div class="card gm-card"><div class="row sp"><span class="k">Exercise ${ei+1} of ${x.entries.length}</span><span class="row"><button class="mini" data-ghist="1">History</button><button class="mini" data-gplates="1">Plates</button><button class="mini" data-gmenu="1" aria-label="Exercise options">•••</button></span></div>
   <h2 class="gm-name">${esc(e.name)}</h2>${liftTargetHTML(e)}
   <div class="gm-last">${lastFor?`Last time, set ${Math.min(si+1,t.last.sets.length)}: <b>${lastFor.w} lb × ${lastFor.r}</b>`:'No history yet: pick a weight you can do cleanly for '+e.min+'–'+e.max+' reps.'}${t.note&&t.last?` <span class="mu">· ${esc(t.note)}</span>`:''}</div>
+  ${t.last?.notes?`<div class="gm-lastnote">📝 Last time: ${esc(t.last.notes)}</div>`:''}
   ${!d&&ei===warmIdx(x)?warmups(e,t):''}
   <div class="gm-sets">${e.sets.map((q,i)=>`<button data-gs="${i}" class="${i===si?'on':''} ${q.done?'done':''}"><small>Set ${i+1}</small><b>${q.done?`${q.w||0}×${q.r}`:i===si?'now':(q.w!==''?q.w+'×'+q.r:'—')}</b></button>`).join('')}<button data-gadd="1" class="add" aria-label="Add a set">+</button></div>
   <div class="gm-edit"><div class="gm-step"><button data-gw="-1" aria-label="Less weight">−</button><label><input id="gmW" inputmode="decimal" value="${esc(s.w)}" placeholder="0"><small>lb${(e.basis==='per-hand')?' each':''}</small></label><button data-gw="1" aria-label="More weight">+</button></div>
