@@ -16,6 +16,7 @@ function healthSyncStatusHTML(){const st=HealthFeed.status(),latest=st.latestDay
  if(st.checking){title='Checking for a new export…';detail='This checks the latest uploaded file; it does not start a phone export.'}
  else if(st.error){title='Could not check the Health source';detail=st.error+' Your saved readings are kept.'}
  else if(st.cached||st.offline){title='Using saved Health readings';detail='The source could not be reached. Saved readings remain available; their dates have not changed.'}
+ else if(healthNeedsKey()){title='Connect your private health data';detail='Your health data now lives in private storage, so Lift needs a read-only key to load it. Tap Connection & setup › Private storage and paste a GitHub token. Readings already on this phone are kept.'}
  else if(st.empty){title='No readings in the current export';detail='Your phone exporter has not sent usable readings in this file. Any previously saved readings are kept.'}
  else if(latest&&latest>ymd()){title='The reading date is in the future';detail='Check the exporter’s date and timezone before relying on these readings.'}
  else if(latest&&latest<ymd()){title='The exporter is behind';detail=`Latest reading date: ${latest}. Send today’s running totals from your phone; refreshing Lift cannot create new readings.`}
@@ -27,7 +28,9 @@ function healthPrivateHTML(){const p=healthPrivate();return p?`<div class="kv sm
  :`<p class="mu sm">Your health data is stored in the private repository <b>${HEALTH_PRIVATE_REPO}</b>. To read it, paste a GitHub fine-grained token with <b>Contents: Read-only</b> access to that repository only. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token</a></p><div class="row"><input id="hpTok" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1;min-width:0"><button id="hpOn">Connect</button></div>`}
 // The full status card only matters when sync is actually broken. A one-day lag is how the
 // exporter works, so it is not shown as a problem on the everyday screens.
-function healthNeedsAttention(){const st=HealthFeed.status(),latest=st.latestDay||H.days.at(-1)?.date,stamp=Date.parse(st.lastExport||H.updated||'');
+// no key on this phone and the public file is the empty placeholder
+function healthNeedsKey(){return !healthPrivate()&&HealthFeed.status().empty}
+function healthNeedsAttention(){if(healthNeedsKey())return true;const st=HealthFeed.status(),latest=st.latestDay||H.days.at(-1)?.date,stamp=Date.parse(st.lastExport||H.updated||'');
  if(st.error&&!H.days.length)return true;if(!latest)return true;if(latest>ymd())return true;if(latest<addDays(ymd(),-1))return true;
  return Number.isFinite(stamp)&&Date.now()-stamp>36*36e5}
 function healthSyncCardIfNeeded(){return healthNeedsAttention()?healthSyncCard():''}
@@ -46,4 +49,4 @@ function healthSetupSheet(){const name=healthShortcutName();openSheet(`<h3>Apple
  $('#healthShortcutSave').onclick=()=>{const value=$('#healthShortcutName').value.trim();try{if(value)localStorage.setItem(HEALTH_SHORTCUT_KEY,value);else localStorage.removeItem(HEALTH_SHORTCUT_KEY);$('#healthShortcutLaunch').innerHTML=healthShortcutLink(value);toast(value?'Shortcut name saved':'Shortcut link removed')}catch{toast('Could not save the Shortcut name on this device')}};
 }
 function healthShortcutLink(name){return name?`<a class="health-shortcut-run" href="${esc(healthShortcutURL(name))}">Run ${esc(name)} on iPhone</a><p class="mu sm">This opens an existing Shortcut; it does not install one or change its schedule.</p>`:'<p class="mu sm">No Shortcut linked. Enter the name of one you have already installed, or follow the setup instructions.</p>'}
-document.addEventListener('click',e=>{const refresh=e.target.closest('[data-health-refresh]');if(refresh){e.preventDefault();loadHealth({force:true});return}if(e.target.closest('[data-health-setup]')){e.preventDefault();healthSetupSheet()}});
+document.addEventListener('click',e=>{const refresh=e.target.closest('[data-health-refresh]');if(refresh){e.preventDefault();loadHealth({force:true});return}if(e.target.closest('[data-health-setup]')){e.preventDefault();healthSetupSheet();if(healthNeedsKey())setTimeout(()=>{const t=$('#hpTok');if(t)t.scrollIntoView({block:'center'})},50)}});
