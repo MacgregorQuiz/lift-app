@@ -2,7 +2,7 @@
 
 Lift can refresh a published feed and open a named iPhone Shortcut. It cannot read Apple Health directly or create your phone's Health permissions and automations remotely. Begin by finding the exporter or Shortcut that already updates your feed; reconfigure and test that before building a second exporter.
 
-**The existing destination is public.** This repository and its `health.json` expose submitted readings, including committed history. The steps below describe the existing integration, not private storage. Do not send additional personal Health data there unless you choose that exposure. For a long-term private integration, use a native HealthKit companion with an authenticated backend. See [HEALTH_SYNC.md](HEALTH_SYNC.md).
+**Destination: the private repository `MacgregorQuiz/lift-health`.** Health readings are no longer sent to this public repository. Everything below posts to the private one.
 
 ## 1. Check the exporter on an unlocked iPhone
 
@@ -40,7 +40,7 @@ This is a manual recipe, not an installed or device-tested Shortcut. Action name
 2. For each day, use **Find Health Samples** for each permitted metric within that day's boundaries. Check whether samples exist before calculating a value. Extract a numeric quantity in the intended unit rather than sending a Health sample object.
 3. Build a dictionary with `date` and only available, validated metrics. Put the two day dictionaries in a `days` array. Examples of the intended meanings are below.
 4. If no real measurements were collected, stop before uploading and surface the failure. Do not fabricate an empty day's zeros or report the run as a new successful export.
-5. Review the payload locally, then send it only to the destination you have chosen. For the existing public GitHub destination, use the request configuration below.
+5. Review the payload locally, then send it only to the destination you have chosen. Use the request configuration below.
 
 | Field | Intended value | Check before exporting |
 |---|---|---|
@@ -53,13 +53,13 @@ This is a manual recipe, not an installed or device-tested Shortcut. Action name
 
 Apple Health applies source priority to data from multiple devices. A raw sum in Shortcuts need not reproduce the Health app's displayed total. Prefer validated exporter aggregation, or filter to one documented source and compare the result against Health before relying on it. [Apple: Health data sources](https://support.apple.com/en-us/108779)
 
-### Existing public GitHub destination
+### Private GitHub destination
 
-Only proceed here after choosing to expose the submitted data in this repository. Create a fine-grained GitHub token restricted to `lift-app`, with **Contents: read and write**, and store it only in your private phone setup. That permission allows repository writes beyond this one data file; do not share the token or a Shortcut containing it.
+Create a fine-grained GitHub token restricted to `lift-health`, with **Contents: read and write**, and store it only in your private phone setup. That permission allows repository writes beyond this one data file; do not share the token or a Shortcut containing it.
 
 Configure **Get Contents of URL**:
 
-- URL: `https://api.github.com/repos/MacgregorQuiz/lift-app/dispatches`
+- URL: `https://api.github.com/repos/MacgregorQuiz/lift-health/dispatches`
 - Method: `POST`
 - Headers: `Authorization: Bearer <your token>` and `Accept: application/vnd.github+json`
 - JSON body: `event_type` = `health`; `client_payload` is a dictionary containing the actual export `updated` time with timezone and the `days` array. The timestamp must be valid and not in the future. Empty or invalid-only measurement payloads do not advance the feed timestamp.
