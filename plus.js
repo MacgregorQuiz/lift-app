@@ -127,14 +127,14 @@ function bindPlan(){bindLengthPicker(program);
 // ===== coach: reads everything and says what matters today =====
 function latestRec(){const t=ymd();for(let i=0;i<3;i++){const r=recovery(addDays(t,-i));if(r)return{r,i}}return null}
 function coach(){const t=ymd(),g=S.goals,out=[],hr=new Date().getHours();const add=(tag,col,title,body,go_)=>out.push({tag,col,title,body,go:go_});
- const lr=latestRec(),rd=readiness(),nd=plannedDay(nextDay()),lo=ymdToT(t);const todayS=S.sessions.filter(s=>s.date>=lo&&s.date<lo+dayMs);const recTxt=lr?`Recovery ${lr.r.score}%${lr.i?(lr.i===1?' yesterday':' two days ago'):''}`:'';
+ const pk=Recovery.pick(),lr=latestRec(),rd=readiness(),nd=plannedDay(nextDay()),lo=ymdToT(t);const todayS=S.sessions.filter(s=>s.date>=lo&&s.date<lo+dayMs);const recTxt=lr?`Recovery ${lr.r.score}%${lr.i?(lr.i===1?' yesterday':' two days ago'):''}`:'';
  const n=weekCount(weekStart());const wsI=(new Date().getDay()+6)%7;const left=S.plan.days.slice(wsI+1).filter(Boolean).length;const behind=n+left<g.lifts;
  const yA=actsOn(addDays(t,-1)).filter(a=>a.eff>=2&&a.min>=40)[0];const yNote=yA?` ${yA.type} yesterday (${yA.min} min, ${EFF[yA.eff][0].toLowerCase()}) is still in your legs.`:'';
  // train
  if(S.active)add('Train','var(--ac)','Workout in progress',`${S.active.dayName}: pick it back up.`,'workout');
  else if(todayS.length){const s=todayS[todayS.length-1];const sm=summary(s);add('Train','var(--ac)',`${s.dayName} done`,`${sm.sets} set${sm.sets===1?'':'s'}${sm.vol?', '+fmtN(sm.vol)+' lb moved':''}. Get 30–40 g of protein in over the next couple of hours and you’ve done the job for today.`,'history')}
  else if(nd&&(isTrainDay()||behind)){const ups=nd.exercises.filter(e=>target(e).up).length;const e0=nd.exercises[0],t0=e0&&target(e0);const first=t0&&t0.last?` First up: ${e0.name}, ${t0.sets[0].w} lb × ${t0.sets[0].r}.`:'';
-  const why=!isTrainDay()&&behind?' Not a scheduled day, but you need it to hit '+g.lifts+' this week.':'';
+  const why=(!isTrainDay()&&behind?' Not a scheduled day, but you need it to hit '+g.lifts+' this week.':'')+(pk.switched?' Switched from '+pk.from.name+': '+pk.why.split('. ')[0]+'.':'');
   const hr=trainingReadiness();add('Train',hr.level==='easy'?'var(--warn)':'var(--ac)',`${nd.name}: ${hr.label.toLowerCase()}`,`${hr.reasons.join(' ')}${ups?` ${ups} exercise${ups>1?'s have':' has'} earned a small load increase from matching past sets.`:' Match the last load and use the exercise-specific suggestion.'}${first}${yNote}`,'home')}
 
  else add('Train','var(--mu)','Rest day',`Next lift: ${nd?nd.name:'—'} ${nextTrainLabel()}. A walk toward ${fmtN(g.steps)} steps helps you recover without costing anything.${yNote}`,'home');
