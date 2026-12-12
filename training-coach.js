@@ -80,12 +80,17 @@ const TrainingCoach = (() => {
     const result = (level, reasons, asOf = null) => ({level, label:{ready:'Progress may fit today',steady:'Keep your usual effort',easy:'Keep today easier',unknown:'Not enough current data'}[level], reasons, asOf});
     const stamp = typeof updated === 'number' ? updated : Date.parse(updated);
     if (!Number.isFinite(current) || !day || !Number.isFinite(stamp) || stamp > current || current-stamp > 30*3600000) return result('unknown',['Health data is missing, stale, or future-dated. No extra load is suggested from it.']);
-    const latest = [...days].reverse().find(d => d && d.date === day);
-    if (!latest) return result('unknown',[`No health readings for ${day}.`]);
+    // Exporters often send a day late. Yesterday's readings still describe last night's recovery
+    // well enough to guide today, so fall back to them (labelled), never further.
+    const prevDay = dateKey(Date.parse(day+'T12:00:00Z')-86400000);
+    let latest = [...days].reverse().find(d => d && d.date === day), lagNote = null;
+    if (!latest) { latest = [...days].reverse().find(d => d && d.date === prevDay); if (latest) lagNote = `Using ${prevDay} readings, the newest your exporter has sent.`; }
+    if (!latest) return result('unknown',[`No health readings for ${day} or the day before.`]);
+    const ref = latest.date;
     const sleep = number(latest.sleepHours), hrv = number(latest.hrv), rhr = number(latest.restingHR);
-    const reasons = [], flags = [];
+    const reasons = lagNote ? [lagNote] : [], flags = [];
     const goal = Number.isFinite(Number(sleepGoal)) && Number(sleepGoal)>0 ? Number(sleepGoal) : 8;
-    const prior = [...new Map(days.filter(d => d && d.date < day && d.date >= dateKey(current-30*86400000)).map(d=>[d.date,d])).values()];
+    const prior = [...new Map(days.filter(d => d && d.date < ref && d.date >= dateKey(current-30*86400000)).map(d=>[d.date,d])).values()];
     function baseline(field) {
       const values = prior.map(d=>number(d[field])).filter(n=>n!==null&&n>0);
       return values.length>=7 ? values.reduce((a,b)=>a+b,0)/values.length : null;
@@ -104,11 +109,11 @@ const TrainingCoach = (() => {
       if (rhr > rBase+5 || rhr > rBase*1.1) flags.push('Resting heart rate is above your recent baseline.');
     } else reasons.push('Resting heart rate needs today’s reading and at least 7 prior readings.');
     if (sessions.some(s=>dateKey(s.date)===day&&(s.entries||[]).some(e=>(e.sets||[]).some(x=>x.done)))) flags.push('You already logged a lifting workout today.');
-    if (flags.length) return result('easy',flags.concat(reasons),day);
+    if (flags.length) return result('easy',flags.concat(reasons),ref);
     const complete = sleep !== null && sleep>=0 && sleep<=24 && hrv!==null && hrv>0 && rhr!==null && rhr>0 && hBase!==null && rBase!==null;
-    if (!complete) return result('unknown',reasons,day);
+    if (!complete) return result('unknown',reasons,ref);
     const ready = sleep>=goal-.5 && hrv>=hBase*.95 && rhr<=rBase+3;
-    return result(ready?'ready':'steady',reasons.concat('Wearable trends are training context, not a guarantee that a heavier load is right for you.'),day);
+    return result(ready?'ready':'steady',reasons.concat('Wearable trends are training context, not a guarantee that a heavier load is right for you.'),ref);
   }
   function noteCaution(notes) {
     const text = normalize(notes).replace(/\bno (?:pain|discomfort)\b/g,'');

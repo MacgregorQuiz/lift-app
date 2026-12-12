@@ -155,6 +155,8 @@ function coach(){const t=ymd(),g=S.goals,out=[],hr=new Date().getHours();const a
  const rate=weeklyRate();if(rate!==null&&(rate<g.gainLo||rate>g.gainHi))add('Body','var(--ac)',`Weight is moving ${rate>=0?'+':''}${r1(rate)} lb a week`,rateTip(rate),'body');
  // movement
  const st=[...Array(7)].map((_,i)=>stepsFor(addDays(t,-i-1))).filter(x=>x!==null);if(st.length>=4&&avg(st)<g.steps*.7)add('Move','var(--strain)',`Steps are averaging ${fmtN(avg(st))}`,`Your goal is ${fmtN(g.steps)}. One 20-minute walk adds about 2,000.`,'vitals');
+ // weekly review: Sunday evening and Monday
+ {const dw=new Date().getDay(),h0=new Date().getHours();if((dw===0&&h0>=17)||dw===1){const w=Review.week(dw===1?1:0),f=Review.focus(w);add('Review','var(--ac)',`Your week: ${w.lifts}/${w.goal} lifts${w.prs.length?', '+w.prs.length+' new best'+(w.prs.length>1?'s':''):''}`,`Focus next week: ${f[1]}. Tap for the full review.`,'review')}}
  // screen time
  const sc=scrDays(7).filter(q=>q.x);if(sc.length>=3&&avg(sc.map(q=>q.x.min))>g.screen*1.15){const top=(sc[sc.length-1].x.top||[])[0];add('Focus','var(--purple)',`Screen time is averaging ${hm(avg(sc.map(q=>q.x.min))/60)}`,`Your limit is ${hm(g.screen/60)}.${top?' Biggest lately: '+top.n+'.':''} Late screens also push your bedtime back.`,'vitals')}
  // plateaus
