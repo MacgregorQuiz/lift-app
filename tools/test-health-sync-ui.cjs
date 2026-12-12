@@ -11,7 +11,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  let mode='old',count=0;
  await page.route('**/health.json*',r=>{count++;if(mode==='error')return r.fulfill({status:503,body:'unavailable'});return r.fulfill({contentType:'application/json',headers:mode==='cached'?{'X-Lift-Cache':'offline'}:{},body:JSON.stringify(mode==='old'?old:mode==='empty'?{updated:null,days:[]}:fresh)})});
  await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');await page.waitForFunction(()=>storageReady&&LIFT.H.days.length===1&&!HealthFeed.status().checking);
- await page.click('nav [data-v="health"]');
+ // A one-day lag is normal, so Health tabs stay quiet; More always shows the full status.
+ await page.click('nav [data-v="health"]');assert.equal(await page.locator('#view .health-sync-status').count(),0);
+ await page.click('nav [data-v="more"]');
  assert.match(await page.locator('.health-sync-status').innerText(),/exporter is behind/);
  assert.match(await page.locator('.health-sync-status').innerText(),new RegExp(date(-1)));
  const oldExport=await page.evaluate(()=>LIFT.H.updated),before=count;

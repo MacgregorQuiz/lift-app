@@ -51,7 +51,10 @@ test('health requires current fresh data and seven unique prior readings of both
  assert.equal(C.readiness(health()).level,'ready');
  assert.equal(C.readiness({...health(),updated:new Date(now-31*3600000).toISOString()}).level,'unknown');
  assert.equal(C.readiness({...health(),updated:new Date(now+1).toISOString()}).level,'unknown');
- assert.equal(C.readiness({...health(),days:health().days.slice(0,-1)}).level,'unknown');
+ { // exporter a day behind: yesterday's readings are used and labelled; two days behind is not
+  const h=health(),last=h.days.at(-1),y=h.days.at(-2);Object.assign(y,{sleepHours:last.sleepHours,hrv:last.hrv,restingHR:last.restingHR});
+  const r=C.readiness({...h,days:[{date:'2026-11-13',hrv:60,restingHR:55,sleepHours:8},...h.days.slice(0,-1)]});assert.notEqual(r.level,'unknown');assert.equal(r.asOf,y.date);assert.match(r.reasons.join(' '),/newest your exporter has sent/);
+  assert.equal(C.readiness({...h,days:h.days.slice(0,-2)}).level,'unknown');}
  assert.equal(C.readiness({...health(),days:health().days.slice(-3)}).level,'unknown');
  assert.equal(C.readiness({...health(),days:[...Array(7).fill(health().days[0]),health().days.at(-1)]}).level,'unknown');
  assert.equal(C.readiness({...health(),days:health().days.map(d=>({...d,hrv:null}))}).level,'unknown');

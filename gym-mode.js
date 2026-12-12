@@ -42,6 +42,7 @@ const Gym=(()=>{
   <div class="gm-rir"><span class="k">Reps left in the tank</span><div>${[0,1,2,3,4].map(n=>`<button data-grir="${n}" class="${String(s.rir)===String(n)?'on':''}">${n===4?'4+':n}</button>`).join('')}</div></div></div>
   ${allDone?`<button class="big" id="gmFinish">All sets done · Finish workout</button>`:s.done?`<button class="big gm-alt" id="gmLog">Update set ${si+1}</button>`:`<button class="big" id="gmLog">Log set ${si+1}</button>`}
   ${exDone&&nxt&&!allDone?`<button class="gm-next" data-gx="${nx}">Next: ${esc(nxt.name)} ›</button>`:nxt&&!allDone?`<div class="mu sm gm-up">Up next: ${esc(nxt.name)}</div>`:''}
+  <div class="row gm-links"><a class="gm-form" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.name+' proper form')}" target="_blank" rel="noopener">▶ Watch form</a></div>
   <details class="gm-more"><summary>How to approach this lift</summary>${liftGuideHTML(e)}</details>
   <textarea class="note" id="gmNote" placeholder="Notes (seat height, grip, how it felt…)">${esc(e.notes||'')}</textarea></div>
   <div class="row" style="margin-top:4px"><button id="gmPrev" style="flex:1" ${ei===0?'disabled':''}>‹ Prev</button><button id="gmAddEx" style="flex:1">+ Exercise</button><button id="gmNext" style="flex:1" ${ei>=x.entries.length-1?'disabled':''}>Next ›</button></div>
