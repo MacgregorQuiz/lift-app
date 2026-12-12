@@ -14,6 +14,7 @@ const assert=require('node:assert/strict');
  assert.ok(await page.evaluate(()=>LIFT.S.mt<=1),'automatic Health fetch must not outrank a recoverable cloud workout backup');
  await page.evaluate(()=>{
   const e={id:'press',name:'Bench Press',equipment:'dumbbell',basis:'per-hand',variant:'',muscle:'Chest',compound:1,min:8,max:12,inc:2.5,sets:3};
+  S.settings.gymMode=false; // list-view checks ([data-f], .tgt, [data-note]); gym mode is the default
   S.days=[{id:'testday',name:'Test workout',exercises:[e]}];S.sessions=[{id:'old',date:Date.now()-3*864e5,end:Date.now()-3*864e5+1800000,dayId:'testday',dayName:'Test workout',entries:[{...e,plannedSetCount:3,notes:'Felt comfortable',sets:Array.from({length:3},()=>({w:50,r:12,rir:2,done:true}))}]}];S.notes={};save();
  });
  await page.waitForFunction(()=>Store.status().mirror===true);await page.reload();await page.waitForFunction(()=>storageReady);

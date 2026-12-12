@@ -25,6 +25,8 @@ const assert=require('node:assert/strict');
    return days;
   };
   await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');await boot();
+  // These checks cover the list view (.card.ex with [data-f]/[data-a] controls); gym mode is the default, so opt out explicitly.
+  await page.evaluate(()=>{LIFT.S.settings.gymMode=false;save()});
   assert.equal(await page.evaluate(()=>typeof OriginalPlan),'object','original plan module loaded');
   await page.evaluate(()=>{
    LIFT.S.sessions=[{id:'original-test-history',date:Date.now()-86400000,end:Date.now()-86000000,dayId:'old-custom',dayName:'Saved custom workout',entries:[{name:'Incline DB Press',muscle:'Chest',compound:1,equipment:'dumbbell',basis:'per-hand',notes:'Historical fixture',sets:[{w:30,r:8,rir:2,done:true}]}]}];save();

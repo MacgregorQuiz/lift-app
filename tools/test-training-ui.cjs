@@ -10,6 +10,8 @@ const assert=require('node:assert/strict');
  await page.route('**/health.json*',r=>r.fulfill({contentType:'application/json',body:'{"updated":null,"days":[]}'}));
  await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');
  await page.waitForFunction(()=>window.LIFT?.S);
+ // These checks cover the list view (.card.ex with [data-f]/[data-a] controls); gym mode is the default, so opt out explicitly.
+ await page.evaluate(()=>{LIFT.S.settings.gymMode=false;save()});
  // Seed a legacy state through the existing public app object, then reload it.
  await page.evaluate(()=>{
   const s=LIFT.S;s.v=9;delete s.programs;delete s.plan.length;

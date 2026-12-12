@@ -19,6 +19,8 @@ const assert=require('node:assert/strict');
   const widths=async label=>{for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' fits '+width+'px');}};
   const finishOneSet=async()=>{await change('[data-f="w"] >> nth=0','35');await page.locator('[data-a="chk"]').first().click();await page.click('#fin');if(await page.locator('#sdone').isVisible())await page.click('#sdone');};
   await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');await boot();
+  // These checks cover the list view (.card.ex with [data-f]/[data-a] controls); gym mode is the default, so opt out explicitly.
+  await page.evaluate(()=>{LIFT.S.settings.gymMode=false;save()});
   assert.equal(await page.evaluate(()=>typeof FieldGuidePlan.templates),'function');
   await page.evaluate(()=>{
    const s=LIFT.S;s.goals.kcal=2711;s.goals.protein=173;

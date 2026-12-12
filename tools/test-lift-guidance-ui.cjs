@@ -19,6 +19,8 @@ const assert=require('node:assert/strict');
   const change=async(selector,value)=>{await page.locator(selector).fill(value);await page.locator(selector).press('Tab');};
   const checkWidths=async label=>{for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' fits '+width+'px');}};
   await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');await boot();
+  // These checks cover the list view (.card.ex with [data-f]/[data-a] controls); gym mode is the default, so opt out explicitly.
+  await page.evaluate(()=>{LIFT.S.settings.gymMode=false;save()});
   assert.equal(await page.evaluate(()=>typeof ExerciseGuidance.forExercise),'function');
   await program();await selectStyle('original4');
   // A preexisting original plan and active session have no serialized guidance data.
