@@ -2,7 +2,7 @@
 
 Lift is a web app. It cannot directly request HealthKit permission or read the Health database on your iPhone. An iPhone exporter or Shortcut must first read the permitted Health data and publish a feed; Lift then fetches that feed.
 
-**Privacy:** `MacgregorQuiz/lift-app` is a public repository, and its `health.json` feed is public. Committing more readings there exposes them in the file and Git history. The app's separate Gist health-sharing setting does not make this feed private. For long-term sensitive-data storage, prefer a native HealthKit companion with an authenticated private backend. Do not configure new exports to this public destination unless you understand and choose that exposure.
+**Privacy:** since December 12, 2026 health readings live in the **private** repository `MacgregorQuiz/lift-health`, not here. Lift reads that file through the GitHub API with a read-only fine-grained token saved only on the phone (More › Apple Health connection › Private storage); the token is never included in backups or cloud sync. Writers (the Grok bot, an iPhone Shortcut) need a separate token with Contents: read and write on `lift-health` only, and post to its `health-ingest` workflow or commit `health.json` there. This repository's `health.json` is now an empty placeholder, but earlier readings remain in its Git history.
 
 After restoring device storage, Lift checks the feed on open, on return to the foreground, and about every 60 seconds while visible. **Refresh** requests the feed again; it does not pull new samples out of Apple Health. A configured Shortcut launch button opens the named Shortcut on your iPhone, where permissions and export execution still apply. It cannot confirm that the export finished. See [SHORTCUT.md](SHORTCUT.md).
 
