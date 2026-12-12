@@ -13,6 +13,8 @@ const assert=require('node:assert/strict');
   const program=async()=>{await page.click('nav [data-v="more"]');await page.click('[data-go="program"]');};
   const change=async(selector,value)=>{await page.locator(selector).fill(value);await page.locator(selector).press('Tab');};
   await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');await boot();
+  // These checks cover the list view (.card.ex with [data-f]/[data-a] controls); gym mode is the default, so opt out explicitly.
+  await page.evaluate(()=>{LIFT.S.settings.gymMode=false;save()});
   assert.equal(await page.evaluate(()=>typeof MinimalistPlan),'object','minimalist module loaded');
   await page.evaluate(()=>{
    const s=LIFT.S;s.sessions=[{id:'preserved-history',date:Date.now()-86400000,end:Date.now()-86000000,dayId:'archived-day',dayName:'Past custom session',entries:[{name:'Incline DB Press',muscle:'Chest',compound:1,equipment:'dumbbell',basis:'per-hand',notes:'Saved workout fixture',sets:[{w:35,r:8,rir:2,done:true}]}]}];
