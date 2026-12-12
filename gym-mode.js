@@ -1,0 +1,88 @@
+'use strict';
+// Gym mode: one exercise at a time, big controls, auto-advance, rest timer with sound,
+// screen kept awake, live PR callouts. The list view stays available as a fallback.
+const Gym=(()=>{
+ let ei=null,si=null,wake=null,ac=null,beeped=-1,clockInt=null;
+ const W=()=>S.active;
+ const doneSets=x=>x.entries.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);
+ const allSets=x=>x.entries.reduce((n,e)=>n+e.sets.length,0);
+ const nextOpen=(x,from=0)=>{for(let k=0;k<x.entries.length;k++){const i=(from+k)%x.entries.length;if(x.entries[i].sets.some(s=>!s.done))return i}return -1};
+ const curSet=e=>{const i=e.sets.findIndex(s=>!s.done);return i<0?e.sets.length-1:i};
+ const mmss=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+ // ---- sound (Web Audio; respects the phone's silent switch) ----
+ function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}return ac}
+ function beep(freq=880,dur=.12,vol=.25,at=0){const a=ac;if(!a||S.settings.gymSound===false)return;const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=freq;const t=a.currentTime+at;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.02)}
+ function onTick(left){if(left===beeped)return;if(left<=3&&left>=1){beeped=left;beep(660,.09,.18)}else if(left<=0&&beeped!==0){beeped=0;beep(990,.18,.3);beep(1320,.28,.3,.2)}}
+ // ---- keep the screen on during a workout ----
+ let pending=false;
+ async function lock(){if(!('wakeLock'in navigator)||S.settings.gymAwake===false||wake||pending||document.visibilityState!=='visible')return;pending=true;try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null});if(view!=='workout'||!S.active)unlock()}catch(e){wake=null}pending=false}
+ function unlock(){document.body.classList.remove('gym');document.body.appendChild($('#timer'));if(wake){wake.release().catch(()=>{});wake=null}}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view==='workout'&&S.active)lock()});
+ // ---- live PR check for one set ----
+ function prFor(x,e,s){const prev=bestE1(e,x.id);if(!(prev>0))return null;const cur=e1rm(+s.w,+s.r);const earlier=Math.max(0,...e.sets.filter(q=>q.done&&q!==s).map(q=>e1rm(+q.w,+q.r)));return cur>prev&&cur>earlier?{cur:r1(cur),prev:r1(prev)}:null}
+ function render(){const x=W();if(!x)return go('home');clearInterval(clockInt);lock();document.body.classList.add('gym');document.body.appendChild($('#timer'));
+  if(ei===null||ei>=x.entries.length){const n=nextOpen(x);ei=n<0?Math.max(0,x.entries.length-1):n;si=null}
+  $('#title').textContent=x.dayName;$('#topRight').innerHTML=`<button id="fin" style="background:var(--ac2);color:#00231a;font-weight:700">Finish</button>`;
+  const d=doneSets(x),tot=allSets(x),pct=tot?d/tot*100:0;
+  if(!x.entries.length){$('#view').innerHTML=`<div class="gm-top"><span class="gm-clock" id="gmClock">${mmss(Date.now()-x.date)}</span><div id="gmTimerSlot"></div></div><div class="card mu sm">Empty workout. Add whatever you end up doing.</div><button class="big" id="gmAddEx">+ Add exercise</button><button id="gmList" class="gm-link">List view</button><button class="danger" id="discard" style="width:100%;margin-top:16px">Discard workout</button>`;$('#gmTimerSlot').appendChild($('#timer'));return bind()}
+  const e=x.entries[ei];if(si===null||si>=e.sets.length)si=curSet(e);const s=e.sets[si];const t=target({...e,sets:Math.max(1,e.sets.length)},x.id);
+  const allDone=d===tot,exDone=e.sets.every(q=>q.done),nx=nextOpen(x,ei+1),nxt=nx>=0&&nx!==ei?x.entries[nx]:null;
+  const lastFor=t.last?t.last.sets[si]||t.last.sets[t.last.sets.length-1]:null;
+  const rdy=readiness();
+  $('#view').innerHTML=`<div class="gm-top"><div class="gm-bar"><i style="width:${pct}%"></i></div><div class="row sp"><span class="mu sm">${d} of ${tot} sets</span><span class="gm-clock" id="gmClock">${mmss(Date.now()-x.date)}</span></div>
+  <div id="gmTimerSlot"></div><div class="gm-dots">${x.entries.map((q,i)=>`<button data-gx="${i}" class="${i===ei?'on':''} ${q.optionalAccessory?'opt':''} ${q.sets.every(z=>z.done)?'done':q.sets.some(z=>z.done)?'part':''}" aria-label="${esc(q.name)}${q.optionalAccessory?' (optional)':''}"></button>`).join('')}</div></div>
+  ${rdy.lvl==='light'&&!d?`<div class="gm-note bad">Go lighter today: keep the weights, stop two reps short.</div>`:''}
+  <div class="card gm-card"><div class="row sp"><span class="k">Exercise ${ei+1} of ${x.entries.length}</span><span class="row"><button class="mini" data-gplates="1">Plates</button><button class="mini" data-gmenu="1" aria-label="Exercise options">•••</button></span></div>
+  <h2 class="gm-name">${esc(e.name)}</h2>${liftTargetHTML(e)}
+  <div class="gm-last">${lastFor?`Last time, set ${Math.min(si+1,t.last.sets.length)}: <b>${lastFor.w} lb × ${lastFor.r}</b>`:'No history yet: pick a weight you can do cleanly for '+e.min+'–'+e.max+' reps.'}${t.note&&t.last?` <span class="mu">· ${esc(t.note)}</span>`:''}</div>
+  ${!d&&ei===warmIdx(x)?warmups(e,t):''}
+  <div class="gm-sets">${e.sets.map((q,i)=>`<button data-gs="${i}" class="${i===si?'on':''} ${q.done?'done':''}"><small>Set ${i+1}</small><b>${q.done?`${q.w||0}×${q.r}`:i===si?'now':(q.w!==''?q.w+'×'+q.r:'—')}</b></button>`).join('')}<button data-gadd="1" class="add" aria-label="Add a set">+</button></div>
+  <div class="gm-edit"><div class="gm-step"><button data-gw="-1" aria-label="Less weight">−</button><label><input id="gmW" inputmode="decimal" value="${esc(s.w)}" placeholder="0"><small>lb${(e.basis==='per-hand')?' each':''}</small></label><button data-gw="1" aria-label="More weight">+</button></div>
+  <div class="gm-step"><button data-gr="-1" aria-label="One rep fewer">−</button><label><input id="gmR" inputmode="numeric" value="${esc(s.r)}" placeholder="0"><small>reps</small></label><button data-gr="1" aria-label="One rep more">+</button></div>
+  <div class="gm-rir"><span class="k">Reps left in the tank</span><div>${[0,1,2,3,4].map(n=>`<button data-grir="${n}" class="${String(s.rir)===String(n)?'on':''}">${n===4?'4+':n}</button>`).join('')}</div></div></div>
+  ${allDone?`<button class="big" id="gmFinish">All sets done · Finish workout</button>`:s.done?`<button class="big gm-alt" id="gmLog">Update set ${si+1}</button>`:`<button class="big" id="gmLog">Log set ${si+1}</button>`}
+  ${exDone&&nxt&&!allDone?`<button class="gm-next" data-gx="${nx}">Next: ${esc(nxt.name)} ›</button>`:nxt&&!allDone?`<div class="mu sm gm-up">Up next: ${esc(nxt.name)}</div>`:''}
+  <details class="gm-more"><summary>How to approach this lift</summary>${liftGuideHTML(e)}</details>
+  <textarea class="note" id="gmNote" placeholder="Notes (seat height, grip, how it felt…)">${esc(e.notes||'')}</textarea></div>
+  <div class="row" style="margin-top:4px"><button id="gmPrev" style="flex:1" ${ei===0?'disabled':''}>‹ Prev</button><button id="gmAddEx" style="flex:1">+ Exercise</button><button id="gmNext" style="flex:1" ${ei>=x.entries.length-1?'disabled':''}>Next ›</button></div>
+  <button id="gmList" class="gm-link">List view</button><button class="danger" id="discard" style="width:100%;margin-top:6px">Discard workout</button>`;
+  $('#gmTimerSlot').appendChild($('#timer'));bind()}
+ function bind(){const x=W();const V=$('#view');V.oninput=V.onchange=null;
+  clockInt=setInterval(()=>{const c=$('#gmClock');if(!c||view!=='workout'||!S.active)return clearInterval(clockInt);c.textContent=mmss(Date.now()-S.active.date)},1000);
+  $('#fin').onclick=()=>{unlock();finishWorkout()};$('#discard').onclick=()=>{if(confirm('Discard this workout?')){unlock();ei=null;S.active=null;stopTimer();save();go('today')}};
+  $('#gmList').onclick=()=>{S.settings.gymMode=false;document.body.classList.remove('gym');document.body.appendChild($('#timer'));save();workout()};
+  $('#gmAddEx').onclick=()=>exPicker('Add exercise',q=>{x.entries.push(mkEntry(q,x));ei=x.entries.length-1;si=null;save();render()});
+  if(!x.entries.length)return;const e=x.entries[ei];
+  const sync=()=>{const s=e.sets[si];const w=$('#gmW').value,r=$('#gmR').value;s.w=w===''?'':+w;s.r=r===''?'':+r;save()};
+  $('#gmW').oninput=$('#gmR').oninput=sync;
+  $('#gmNote').onchange=ev=>{e.notes=ev.target.value;save()};
+  if($('#gmPrev'))$('#gmPrev').onclick=()=>{ei=Math.max(0,ei-1);si=null;render();scrollTo(0,0)};
+  if($('#gmNext'))$('#gmNext').onclick=()=>{ei=Math.min(x.entries.length-1,ei+1);si=null;render();scrollTo(0,0)};
+  if($('#gmFinish'))$('#gmFinish').onclick=()=>{unlock();finishWorkout()};
+  if($('#gmLog'))$('#gmLog').onclick=()=>logSet();
+  V.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s=e.sets[si];
+   if(b.dataset.gx!==undefined){ei=+b.dataset.gx;si=null;render();return scrollTo(0,0)}
+   if(b.dataset.gs!==undefined){si=+b.dataset.gs;return render()}
+   if(b.dataset.gadd){const l=e.sets[e.sets.length-1]||{w:'',r:e.min};e.sets.push({w:l.w,r:l.r,rir:'',done:false});si=e.sets.length-1;save();return render()}
+   if(b.dataset.gw){s.w=Math.max(0,r1((+s.w||0)+ +b.dataset.gw*(e.inc||5)));save();$('#gmW').value=s.w;return}
+   if(b.dataset.gr){s.r=Math.max(0,(+s.r||0)+ +b.dataset.gr);save();$('#gmR').value=s.r;return}
+   if(b.dataset.grir!==undefined){s.rir=String(s.rir)===b.dataset.grir?'':b.dataset.grir;save();V.querySelectorAll('[data-grir]').forEach(q=>q.classList.toggle('on',String(s.rir)===q.dataset.grir));return}
+   if(b.dataset.gplates){return plateSheet(e.name,+s.w||0,TrainingCoach.equipment(e))}
+   if(b.dataset.gmenu)return exMenu(x,ei)}}
+ function logSet(){audio();const x=W(),e=x.entries[ei],s=e.sets[si];if(s.r===''||+s.r<=0){toast('Enter your reps first');return $('#gmR').focus()}
+  const was=s.done;s.done=true;const pr=!was&&prFor(x,e,s);
+  // carry this set's weight forward to the next unlogged sets that still match the old plan
+  if(!was)for(const q of e.sets.slice(si+1))if(!q.done&&(q.w===''||+q.w<+s.w))q.w=s.w;
+  save();if(navigator.vibrate)navigator.vibrate(18);
+  if(pr){toast(`New best on ${e.name}: est. 1RM ${pr.cur} lb (was ${pr.prev})`);beep(1046,.12,.25);beep(1318,.12,.25,.13);beep(1568,.25,.25,.26)}
+  const left=e.sets.findIndex(q=>!q.done);
+  if(!was){const all=x.entries.every(q=>q.sets.every(z=>z.done));if(!all){beeped=-1;startTimer(WorkoutPlan.restSeconds(e,S.settings))}else stopTimer()}
+  if(left>=0){si=left}else{const n=nextOpen(x,ei+1);if(n>=0&&n!==ei){ei=n;si=null;if(!pr)toast('Next: '+x.entries[n].name);scrollTo(0,0)}}
+  render()}
+ // timer label shows what's coming
+ function timerLabel(){const x=W();if(!x||!x.entries.length)return'';const n=nextOpen(x,ei||0);if(n<0)return'Last set done';const e=x.entries[n],i=e.sets.findIndex(q=>!q.done),s=e.sets[i];return`Next: ${n===ei?'set '+(i+1):e.name}${s&&s.w!==''?' · '+s.w+' lb × '+s.r:''}`}
+ return{render,onTick,timerLabel,unlock,reset:()=>{ei=null;si=null},audio}
+})();
+// shared finish (list view and gym mode)
+function finishWorkout(){const W=S.active;if(!W)return;const done=W.entries.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);if(!done&&!confirm('No sets logged. Finish anyway?'))return;
+ W.entries.forEach(e=>e.sets=e.sets.filter(s=>s.done));W.entries=W.entries.filter(e=>e.sets.length);let sum=null;if(done){W.end=Date.now();sum=summary(W);S.sessions.push(W)}S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today');if(sum)summarySheet(sum)}

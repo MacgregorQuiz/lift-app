@@ -22,7 +22,8 @@ const assert=require('node:assert/strict');
  await page.click('nav [data-v="home"]');await page.click('#start');
  assert.equal(await page.evaluate(()=>LIFT.S.active.entries.length),5);
  assert.equal(await page.evaluate(()=>LIFT.S.active.entries.reduce((n,e)=>n+e.sets.length,0)),12);
- assert.equal(await page.locator('.optional-accessory').count(),1);
+ assert.equal(await page.evaluate(()=>LIFT.S.active.entries.filter(e=>e.optionalAccessory).length),1);
+ assert.equal(await page.locator('.gm-dots .opt').count(),1); // gym mode marks the optional exercise
  assert.ok(await page.evaluate(()=>LIFT.S.active.entries.every(e=>e.rirMin===1&&e.rirMax===3&&[90,120].includes(e.restSeconds))));
  assert.deepEqual(errors,[]);
  console.log('PASS: service worker caches all training and Health scripts, settings persist, Health fallback is labeled cached (not freshly checked), and workouts start offline.');
