@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-11T20:59:14-05:00",
+  "updated": "2026-12-12T07:32:41-05:00",
   "days": [
     {
       "date": "2026-09-26",
@@ -1201,8 +1201,19 @@
     },
     {
       "date": "2026-12-11",
-      "steps": 5266,
-      "activeKcal": 141
+      "steps": 5304,
+      "activeKcal": 145,
+      "hrv": 74.41,
+      "restingHR": 48,
+      "spo2": 99,
+      "respiratoryRate": 14,
+      "sleepHours": 7.43,
+      "sleepScore": 99,
+      "bedtime": "2026-12-10T23:18:00-05:00",
+      "wakeTime": "2026-12-11T06:58:00-05:00",
+      "sleepDeepMin": 77,
+      "sleepRemMin": 122,
+      "sleepLightMin": 247
     }
   ]
 }
