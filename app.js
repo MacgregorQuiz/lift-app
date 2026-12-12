@@ -280,8 +280,8 @@ function summarySheet(m){openSheet(`<div class="k">Workout complete</div><h1 sty
  <button class="big" id="sdone" style="margin-top:18px">Done</button>`);$('#sdone').onclick=closeSheet}
 // ----- health.json -----
 let H=JSON.parse(JSON.stringify(S.healthArchive));
-const HealthFeed=HealthSync.create({fetcher:(url,options)=>fetch(url,options),onStatus:refreshHealthUI});
-async function loadHealth(options={}){if(!storageReady)return;const j=await HealthFeed.refresh({url:'health.json?t='+Date.now(),force:options.force===true});if(!j)return;const merged=mergeHealthArchive(S.healthArchive,j),sig=JSON.stringify(merged);if(sig===JSON.stringify(S.healthArchive)){refreshHealthUI();return}S.healthArchive=merged;H=JSON.parse(sig);persist();if(['today','body','home','sleep','vitals','habits','progress'].includes(view)&&!$('#sheet')&&!document.activeElement.matches('input,textarea,select'))render();else refreshHealthUI()}
+const HealthFeed=HealthSync.create({fetcher:(url,options)=>healthFetch(url,options),onStatus:refreshHealthUI});
+async function loadHealth(options={}){if(!storageReady)return;const j=await HealthFeed.refresh({url:healthFeedURL(),force:options.force===true});if(!j)return;const merged=mergeHealthArchive(S.healthArchive,j),sig=JSON.stringify(merged);if(sig===JSON.stringify(S.healthArchive)){refreshHealthUI();return}S.healthArchive=merged;H=JSON.parse(sig);persist();if(['today','body','home','sleep','vitals','habits','progress'].includes(view)&&!$('#sheet')&&!document.activeElement.matches('input,textarea,select'))render();else refreshHealthUI()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadHealth({force:true})});
 window.addEventListener('online',()=>loadHealth({force:true}));
 window.addEventListener('pageshow',()=>loadHealth({force:true}));

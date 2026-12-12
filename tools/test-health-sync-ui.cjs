@@ -30,7 +30,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.match(await page.locator('.health-sync-status').innerText(),/Using saved Health/);assert.equal(await page.evaluate(()=>HealthFeed.status().lastChecked),checked);
  await page.click('.health-connection [data-health-setup]');assert.equal(await page.locator('.health-shortcut-run').count(),0);
  const shortcut='Lift & Health / Daily';await page.fill('#healthShortcutName',shortcut);await page.click('#healthShortcutSave');assert.equal(await page.locator('.health-shortcut-run').getAttribute('href'),'shortcuts://run-shortcut?name='+encodeURIComponent(shortcut));
- assert.match(await page.locator('#sheet').innerText(),/public GitHub repository/);
+ assert.match(await page.locator('#sheet').innerText(),/private repository MacgregorQuiz\/lift-health/);assert.match(await page.locator('#sheet').innerText(),/no longer receives updates/);
  await page.evaluate(()=>closeSheet());await page.click('.health-connection [data-health-setup]');assert.equal(await page.locator('#healthShortcutName').inputValue(),shortcut);
  for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`no overflow at ${width}`)}
  await page.evaluate(()=>closeSheet());await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/lift-health-sync.png',animations:'disabled'});
