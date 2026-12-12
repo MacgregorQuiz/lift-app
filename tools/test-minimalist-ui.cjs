@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   await page.route('**/health.json*',route=>route.fulfill({contentType:'application/json',body:'{"updated":null,"days":[]}'}));
   const boot=async()=>page.waitForFunction(()=>window.LIFT?.S&&!document.querySelector('nav [data-v="more"]').disabled);
   const program=async()=>{await page.click('nav [data-v="more"]');await page.click('[data-go="program"]');};
-  const change=async(selector,value)=>{await page.locator(selector).fill(value);await page.locator(selector).press('Tab');};
+  const change=async(selector,value)=>{await page.locator(selector).evaluate(el=>{const d=el.closest('details');if(d)d.open=true});await page.locator(selector).fill(value);await page.locator(selector).press('Tab');};
   await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');await boot();
   // These checks cover the list view (.card.ex with [data-f]/[data-a] controls); gym mode is the default, so opt out explicitly.
   await page.evaluate(()=>{LIFT.S.settings.gymMode=false;save()});

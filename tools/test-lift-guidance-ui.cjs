@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
    await button.click();
   };
   const captureState=()=>page.evaluate(()=>JSON.parse(JSON.stringify({days:LIFT.S.days,sessions:LIFT.S.sessions,active:LIFT.S.active})));
-  const change=async(selector,value)=>{await page.locator(selector).fill(value);await page.locator(selector).press('Tab');};
+  const change=async(selector,value)=>{await page.locator(selector).evaluate(el=>{const d=el.closest('details');if(d)d.open=true});await page.locator(selector).fill(value);await page.locator(selector).press('Tab');};
   const checkWidths=async label=>{for(const width of [320,390]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' fits '+width+'px');}};
   await page.goto(process.env.LIFT_URL||'http://127.0.0.1:8000');await boot();
   // These checks cover the list view (.card.ex with [data-f]/[data-a] controls); gym mode is the default, so opt out explicitly.
