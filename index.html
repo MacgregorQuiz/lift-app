@@ -11,12 +11,12 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v20">
+<link rel="stylesheet" href="style.css?v21">
 <title>Lift</title>
 </head><body>
 <header id="top"><div><div id="sub"></div><h1 id="title">Lift</h1></div><div id="topRight"></div></header>
 <main id="view"></main>
-<div id="timer" class="hidden"><span id="timerTxt">2:00</span><button id="tMinus">−15</button><button id="tPlus">+15</button><button id="tStop">✕</button></div>
+<div id="timer" class="hidden"><span class="tcol"><span id="timerTxt">2:00</span><span id="timerNext"></span></span><button id="tMinus">−15</button><button id="tPlus">+15</button><button id="tStop">✕</button></div>
 <nav id="tabs">
 <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 9 9" stroke-width="3.2"/></svg><span>Overview</span></button>
 <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Train</span></button>
@@ -26,17 +26,18 @@
 </nav>
 <script>/* when a new version takes over, reload once so old and new files never mix */
 if('serviceWorker'in navigator){let had=!!navigator.serviceWorker.controller,done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}had=true})}</script>
-<script src="store.js?v20"></script>
-<script src="workout-plan.js?v20"></script>
-<script src="minimalist-plan.js?v20"></script>
-<script src="original-plan.js?v20"></script>
-<script src="field-guide-plan.js?v20"></script>
-<script src="exercise-guidance.js?v20"></script>
-<script src="training-coach.js?v20"></script>
-<script src="training-insights.js?v20"></script>
-<script src="health-sync.js?v20"></script>
-<script src="health-connection.js?v20"></script>
-<script src="app.js?v20"></script>
-<script src="plus.js?v20"></script>
+<script src="store.js?v21"></script>
+<script src="workout-plan.js?v21"></script>
+<script src="minimalist-plan.js?v21"></script>
+<script src="original-plan.js?v21"></script>
+<script src="field-guide-plan.js?v21"></script>
+<script src="exercise-guidance.js?v21"></script>
+<script src="training-coach.js?v21"></script>
+<script src="training-insights.js?v21"></script>
+<script src="health-sync.js?v21"></script>
+<script src="health-connection.js?v21"></script>
+<script src="gym-mode.js?v21"></script>
+<script src="app.js?v21"></script>
+<script src="plus.js?v21"></script>
 </body></html>
 
