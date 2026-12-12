@@ -47,7 +47,7 @@ function stalled(name){const h=hist(name);if(h.length<4)return false;const best=
 function isCompound(e){return!!e.compound}
 
 let view='today',editSess=null,healthSel='sleep';
-function go(v){view=v;editSess=null;closeSheet();render();window.scrollTo(0,0)}
+function go(v){if(v!=='workout')Gym.unlock();view=v;editSess=null;closeSheet();render();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 const TABOF={workout:'home',progress:'home',history:'home',program:'home',streaks:'habits',sleep:'health',body:'health',vitals:'health',data:'more'};
 function render(){if(view==='more')view='data';if(view==='health')view=healthSel;if(['sleep','body','vitals'].includes(view))healthSel=view;
@@ -82,10 +82,10 @@ function setRow(e,i,ei){const s=e.sets[i];return`<div class="setw"><div class="d
  <div class="stp"><button data-a="r-">−</button><input inputmode="numeric" data-f="r" value="${esc(s.r)}"><button data-a="r+">+</button></div>
  <select class="rir" data-f="rir"><option value="">–</option>${[0,1,2,3,4,5].map(n=>`<option ${String(s.rir)===String(n)?'selected':''}>${n}</option>`).join('')}</select>
  <button class="chk" data-a="chk">✓</button></div></div>`}
-function workout(){const W=editSess||S.active;if(!W)return go('home');const editing=!!editSess;
+function workout(){const W=editSess||S.active;if(!W)return go('home');const editing=!!editSess;if(!editing&&S.settings.gymMode!==false)return Gym.render();
  $('#title').textContent=W.dayName;$('#topRight').innerHTML=editing?`<button id="fin">Save</button>`:`<button id="fin" style="background:var(--ac2);color:#00231a;font-weight:700">Finish</button>`;
  const rdy=editing?null:readiness();
- $('#view').innerHTML=(W.optional?'<div class="optional-session">Optional upper-body session · your next A/B workout stays queued</div>':'')+(editing?`<div class="mu">Editing ${fmtD(W.date)}</div>`:rdy.lvl==='light'&&W.entries.length?`<div class="card" style="border-color:rgba(255,90,90,.35)"><span class="ready light">● Go lighter today</span><div class="mu sm" style="margin-top:6px">${esc(rdy.why.join(' · '))}. Keep the weights, stop two reps short, and skip the last set of the small lifts.</div></div>`:'')+(W.entries.length?'':`<div class="card mu sm">Empty workout. Add whatever you end up doing.</div>`)+W.entries.map((e,ei)=>{const ex={...e,sets:Math.max(1,e.sets.length)};const t=target(ex,W.id);const prev=bestE1(e,W.id);const cur=Math.max(0,...e.sets.filter(s=>s.done).map(s=>e1rm(+s.w,+s.r)));const pr=prev>0&&cur>prev;
+ $('#view').innerHTML=(editing?'':'<button id="gmOn" class="gm-link" style="margin:0 0 8px">Switch to gym mode (one exercise at a time)</button>')+(W.optional?'<div class="optional-session">Optional upper-body session · your next A/B workout stays queued</div>':'')+(editing?`<div class="mu">Editing ${fmtD(W.date)}</div>`:rdy.lvl==='light'&&W.entries.length?`<div class="card" style="border-color:rgba(255,90,90,.35)"><span class="ready light">● Go lighter today</span><div class="mu sm" style="margin-top:6px">${esc(rdy.why.join(' · '))}. Keep the weights, stop two reps short, and skip the last set of the small lifts.</div></div>`:'')+(W.entries.length?'':`<div class="card mu sm">Empty workout. Add whatever you end up doing.</div>`)+W.entries.map((e,ei)=>{const ex={...e,sets:Math.max(1,e.sets.length)};const t=target(ex,W.id);const prev=bestE1(e,W.id);const cur=Math.max(0,...e.sets.filter(s=>s.done).map(s=>e1rm(+s.w,+s.r)));const pr=prev>0&&cur>prev;
  const wu=(!editing&&ei===warmIdx(W))?warmups(e,t):'';
  return`<div class="card ex"><div class="row sp"><h3>${esc(e.name)}${pr?'<span class="badge">PR</span>':''}</h3><span class="row"><button class="mini" data-plates="${ei}">Plates</button><button class="mini" data-exm="${ei}" aria-label="Exercise options">•••</button></span></div>
  ${liftTargetHTML(e)}${equipmentControl(e,ei)}${liftGuideHTML(e)}<div class="last">Last matching setup: ${t.last?t.last.sets.map(s=>`${s.w}×${s.r}`).join(', ')+' · '+fmtD(t.last.date):'—'}</div>
@@ -113,16 +113,15 @@ function workout(){const W=editSess||S.active;if(!W)return go('home');const edit
   if(a==='chk'){if(!s.done&&(s.r===''||+s.r<=0))return;s.done=!s.done;if(s.done&&navigator.vibrate)navigator.vibrate(18);if(s.done&&!editing)startTimer(WorkoutPlan.restSeconds(e,S.settings))}
   save();const y=window.scrollY;workout();window.scrollTo(0,y)};
  $('#fin').onclick=()=>{if(editing){const i=S.sessions.findIndex(x=>x.id===W.id);W.entries.forEach(e=>e.sets=e.sets.filter(s=>s.done));W.entries=W.entries.filter(e=>e.sets.length);S.sessions[i]=W;save();return go('history')}
-  const done=W.entries.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);if(!done&&!confirm('No sets logged. Finish anyway?'))return;
-  W.entries.forEach(e=>e.sets=e.sets.filter(s=>s.done));W.entries=W.entries.filter(e=>e.sets.length);let sum=null;if(done){W.end=Date.now();sum=summary(W);S.sessions.push(W)}S.active=null;stopTimer();save();go('today');if(sum)summarySheet(sum)};
+  finishWorkout()};if($('#gmOn'))$('#gmOn').onclick=()=>{S.settings.gymMode=true;save();scrollTo(0,0);workout()};
  if(editing)$('#delS').onclick=()=>{if(confirm('Delete this workout?')){S.sessions=S.sessions.filter(x=>x.id!==W.id);save();go('history')}};
- else $('#discard').onclick=()=>{if(confirm('Discard this workout?')){S.active=null;stopTimer();save();go('today')}}}
+ else $('#discard').onclick=()=>{if(confirm('Discard this workout?')){S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today')}}}
 
 // rest timer (timestamp based so it survives background)
 let tEnd=0,tInt=null;
-function startTimer(sec){tEnd=Date.now()+sec*1000;$('#timer').classList.remove('hidden','done');clearInterval(tInt);tInt=setInterval(tick,250);tick()}
+function startTimer(sec){Gym.audio();tEnd=Date.now()+sec*1000;const nl=$('#timerNext');if(nl)nl.textContent=Gym.timerLabel();$('#timer').classList.remove('hidden','done');clearInterval(tInt);tInt=setInterval(tick,250);tick()}
 function stopTimer(){clearInterval(tInt);tEnd=0;$('#timer').classList.add('hidden')}
-function tick(){const l=Math.round((tEnd-Date.now())/1000);if(l<=0){$('#timerTxt').textContent='Go!';$('#timer').classList.add('done');clearInterval(tInt);if(navigator.vibrate)navigator.vibrate([300,150,300]);setTimeout(()=>{if(tEnd&&Date.now()>=tEnd)stopTimer()},8000);return}$('#timerTxt').textContent=Math.floor(l/60)+':'+String(l%60).padStart(2,'0')}
+function tick(){const l=Math.round((tEnd-Date.now())/1000);Gym.onTick(l);if(l<=0){$('#timerTxt').textContent='Go!';$('#timer').classList.add('done');clearInterval(tInt);if(navigator.vibrate)navigator.vibrate([300,150,300]);setTimeout(()=>{if(tEnd&&Date.now()>=tEnd)stopTimer()},8000);return}$('#timerTxt').textContent=Math.floor(l/60)+':'+String(l%60).padStart(2,'0')}
 $('#tPlus').onclick=()=>{tEnd+=15000;tick()};$('#tMinus').onclick=()=>{tEnd-=15000;tick()};$('#tStop').onclick=stopTimer;
 
 function allNames(){const m=new Map();for(const d of S.days)for(const e of d.exercises)m.set(norm(e.name),e.name);for(const s of S.sessions)for(const e of s.entries)if(!m.has(norm(e.name)))m.set(norm(e.name),e.name);return[...m.values()]}
