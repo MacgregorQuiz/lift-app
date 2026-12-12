@@ -144,16 +144,7 @@ function drawChart(){const c=$('#ch');const x=c.getContext('2d');const selected=
  const X=i=>pts.length===1?W/2:p+i*(W-2*p)/(pts.length-1),Y=v=>H-p-(v-lo)/(hi-lo)*(H-2*p);
  x.strokeStyle=cssv('--grid');x.lineWidth=1;for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;x.beginPath();x.moveTo(p,Y(v));x.lineTo(W-10,Y(v));x.stroke();x.fillText(Math.round(v),0,Y(v)+7)}
  for(const[k,col]of[['e','#19e3b1'],['w','#2c9cff']]){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=4;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(X(i),Y(q[k])):x.moveTo(X(i),Y(q[k])));x.stroke();pts.forEach((q,i)=>{x.beginPath();x.arc(X(i),Y(q[k]),6,0,7);x.fill()})}}
-function history(){$('#title').textContent='Train';$('#sub').textContent='History';const L=[...S.sessions.map(w=>({t:w.date,w})),...S.acts.map(a=>({t:a.date,a}))].sort((x,y)=>y.t-x.t);
- $('#view').innerHTML=trainSeg('history')+(L.length?L.map(({w,a})=>{if(a)return`<div class="card" data-aid="${a.id}"><div class="row sp"><b>${esc(a.type)}</b><span class="mu sm">${fmtD(a.date)}</span></div><div class="mu sm">${actLine(a)}${a.note?'<br>'+esc(a.note):''}</div><div class="row" style="margin-top:8px"><span class="chip" style="margin-right:auto">Activity</span><button class="danger del">Delete</button></div></div>`;
- const n=w.entries.reduce((x,e)=>x+e.sets.length,0);return`<div class="card" data-id="${w.id}"><div class="row sp"><b>${esc(w.dayName)}</b><span class="mu sm">${fmtD(w.date)}</span></div>
- <div class="mu sm">${w.entries.filter(e=>e.sets.length).map(e=>esc(e.name)+' · '+esc(equipmentLabel(e))+' '+e.sets.map(x=>x.w+'×'+x.r).join(', ')+(e.notes?'<br><span class="mu sm">'+esc(e.notes)+'</span>':'')).join('<br>')}</div>
- <div class="row" style="margin-top:8px"><span class="mu sm" style="flex:1">${n} sets</span><button class="ed">Edit</button><button class="danger del">Delete</button></div></div>`}).join(''):'<div class="card mu">Nothing logged yet.</div>');
- $('#view').onclick=ev=>{const c=ev.target.closest('.card');if(!c)return;
-  if(c.dataset.aid){if(ev.target.classList.contains('del')&&confirm('Delete this activity?')){S.acts=S.acts.filter(x=>x.id!==c.dataset.aid);save();history()}return}
-  if(!c.dataset.id)return;const w=S.sessions.find(x=>x.id===c.dataset.id);
-  if(ev.target.classList.contains('del')){if(confirm('Delete this workout?')){S.sessions=S.sessions.filter(x=>x!==w);save();history()}}
-  if(ev.target.classList.contains('ed')){const cp=JSON.parse(JSON.stringify(w));cp.entries.forEach(e=>e.sets.forEach(s=>s.done=true));view='workout';editSess=cp;render()}}}
+function history(){WLog.render()}
 
 let progDay=0;
 function program(){$('#title').textContent='Train';$('#sub').textContent='Program';if(progDay>=S.days.length)progDay=0;const d=S.days[progDay];
