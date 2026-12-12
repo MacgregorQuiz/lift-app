@@ -100,7 +100,7 @@ The example values above only illustrate the format. They aren't real data.
 ## How it's used
 - Overview dials (Lift's own formulas, not a wearable vendor's):
   - **Sleep** = hours asleep ÷ sleep goal (time asleep, not time in bed).
-  - **Recovery** = HRV vs your 30-day baseline (50%), resting HR vs baseline (20%), sleep (30%). A normal day lands near 60. Green ≥ 67, yellow 34–66, red < 34. Needs HRV or resting HR with 5+ baseline readings; a night of sleep alone does not produce a score.
+  - **Recovery** = HRV vs your 30-day baseline (50%), resting HR vs baseline (20%), sleep (30%). A normal day lands near 60. Green ≥ 67, yellow 34–66, red < 34. Needs at least two of HRV, resting HR and sleep for the day (HRV/RHR with 5+ baseline readings); a day with only one of them is left unscored.
   - **Strain** = lifting sets, logged activities, active energy and steps, 0–100 (a score, not a percentage). Target range follows recovery: green 50–80, yellow 30–55, red under 30.
   - **Sleep debt** = shortfall against the sleep goal over the last 7 tracked nights; nights above the goal pay it back.
 - Training readiness is separate from the overview score: it requires current-day sleep, HRV, and resting-heart-rate readings, a fresh non-future export timestamp, and at least seven prior HRV and resting-heart-rate readings for personal baselines. Missing or stale context does not justify a load increase. See [TRAINING.md](TRAINING.md).

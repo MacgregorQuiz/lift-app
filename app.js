@@ -523,6 +523,7 @@ function recovery(d){return memo('rec'+d,()=>{const h=hDay(d)||{};const parts=[]
  const rv=num(h.restingHR),rb=baseAt('restingHR',d);if(rv!==null&&rb){parts.push([.2,clamp(50-25*(rv-rb.mu)/rb.sd)]);o.rhr={v:rv,mu:rb.mu}}
  if(!parts.length)return null;
  const sp=sleepPerf(d);if(sp!==null){parts.push([.3,clamp(100-(100-sp)*3)]);o.sleep=sp}
+ if(parts.length<2)return null; // one lone reading (a partial sync) is too thin to score a day
  const w=parts.reduce((a,p)=>a+p[0],0);const score=Math.round(parts.reduce((a,p)=>a+p[0]*p[1],0)/w);
  return{score,band:score>=67?'g':score>=34?'y':'r',...o}})}
 // Strain: active energy, steps and lifting sets, each with diminishing returns (0–100)
@@ -628,26 +629,54 @@ const METRICS=[['hrv','HRV','ms',0,1,'Recovery'],['restingHR','Resting HR','bpm'
 const GCOL={Recovery:'var(--good)',Sleep:'var(--sleep)',Activity:'var(--strain)',Fuel:'#ff9f0a',Body:'var(--ac)',Other:'var(--mu)'};
 function spark(pts,k,lo,n,col){if(pts.length<2)return'<div class="spk mu sm">1 reading</div>';const vs=pts.map(p=>p[k]);let a=Math.min(...vs),b=Math.max(...vs);if(a===b){a-=1;b+=1}const t0=ymdToT(lo);
  return`<svg class="spk" viewBox="0 0 100 28" preserveAspectRatio="none"><polyline points="${pts.map(p=>r1(Math.round((ymdToT(p.date)-t0)/dayMs)/(n-1)*100)+','+r1(26-(p[k]-a)/(b-a)*24)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.7" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
+// ----- Vitals: one range control drives every chart, average and comparison -----
+const VRANGES=[[7,'7D'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']];
 let vRange=30;
-function vitals(){const t=ymd();$('#title').textContent='Health';$('#sub').textContent='All metrics';$('#topRight').innerHTML=healthChip();
- const lo=addDays(t,-vRange+1);const rows=H.days.filter(x=>x.date>=lo&&x.date<=t);
- const rb=[...Array(vRange)].map((_,i)=>recovery(addDays(lo,i)));const rs=rb.filter(Boolean);const cnt=b=>rs.filter(x=>x.band===b).length;
- let L=null,Ld=null;for(let i=0;i<vRange&&!L;i++){Ld=addDays(t,-i);L=recovery(Ld)}
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function vAvg(key,lo,hi){return mean(H.days.filter(x=>x.date>=lo&&x.date<=hi&&num(x[key])!==null).map(x=>x[key]))}
+function vCmp(cur,prev,dir,kind){if(cur===null||prev===null||!prev)return'<span class="dlt">no earlier data</span>';const d=cur-prev;
+ const txt=kind==='pts'?`${Math.abs(Math.round(d))} pts`:kind==='min'?`${Math.abs(Math.round(d*60))} min`:`${Math.abs(Math.round(d/prev*100))}%`;
+ const tiny=kind==='pts'?Math.abs(d)<1:kind==='min'?Math.abs(d*60)<3:Math.abs(d/prev)<.01;if(tiny)return'<span class="dlt">same as before</span>';
+ const good=dir===0?null:(d>0)===(dir>0);return`<span class="dlt ${good===null?'':good?'up':'dn'}">${d>0?'▲':'▼'} ${txt}</span>`}
+// long ranges are drawn as weekly averages so the chart stays readable
+function vSeries(get,lo,n){const days=[...Array(n)].map((_,i)=>addDays(lo,i));if(n<=90)return days.map(d=>({d,v:get(d)}));
+ const out=[];for(let i=0;i<n;i+=7){const vs=days.slice(i,i+7).map(get).filter(v=>v!==null);out.push({d:days[i],v:mean(vs)})}return out}
+function vitals(){const t=ymd(),n=vRange,lo=addDays(t,-n+1),plo=addDays(lo,-n),phi=addDays(lo,-1);
+ $('#title').textContent='Health';$('#sub').textContent='Trends';$('#topRight').innerHTML=healthChip();
+ const first=H.days.length?H.days[0].date:null,short=first&&first>lo;
+ const recIn=(a,b)=>{const out=[];for(let d=a;d<=b;d=addDays(d,1)){const r=recovery(d);if(r)out.push(r)}return out};
+ const rs=recIn(lo,t),prs=recIn(plo,phi),rAvg=mean(rs.map(r=>r.score)),pAvg=mean(prs.map(r=>r.score)),cnt=k=>rs.filter(r=>r.band===k).length;
+ const sl=[];for(let d=lo;d<=t;d=addDays(d,1)){const x=sleepRec(d).hours;if(x!==null)sl.push(x)}
+ const lbl=VRANGES.find(r=>r[0]===n)[1],rng=n===7?'7 days':n===30?'month':n===90?'3 months':n===180?'6 months':'year';
+ // headline numbers for the range vs the period before it
+ const head=[['Recovery',rAvg===null?null:Math.round(rAvg),'%',vCmp(rAvg,pAvg,1,'pts')],
+  ['Sleep',vAvg('sleepHours',lo,t),'h',vCmp(vAvg('sleepHours',lo,t),vAvg('sleepHours',plo,phi),1,'min'),v=>hm(v)],
+  ['HRV',vAvg('hrv',lo,t),'ms',vCmp(vAvg('hrv',lo,t),vAvg('hrv',plo,phi),1)],
+  ['Resting HR',vAvg('restingHR',lo,t),'bpm',vCmp(vAvg('restingHR',lo,t),vAvg('restingHR',plo,phi),-1)],
+  ['Steps',vAvg('steps',lo,t),'',vCmp(vAvg('steps',lo,t),vAvg('steps',plo,phi),1)],
+  ['Active',vAvg('activeKcal',lo,t),'kcal',vCmp(vAvg('activeKcal',lo,t),vAvg('activeKcal',plo,phi),1)]];
+ const fmtH=([l,v,u,c,f])=>`<div><div class="k">${l}</div><div class="stat">${v===null?'—':f?f(v):(u==='%'?v:fmtN(v))}${v===null||f?'':`<small>${u}</small>`}</div>${v===null?'':c}</div>`;
+ const clo=short?first:lo,cn=Math.round((ymdToT(t)-ymdToT(clo))/864e5)+1,bars=vSeries(d=>{const r=recovery(d);return r?r.score:null},clo,cn),band=v=>v>=67?'var(--good)':v>=34?'var(--warn)':'var(--bad)';
+ let h=healthSeg('vitals')+`<div class="seg vrange">${VRANGES.map(([v,l])=>`<button data-vr="${v}" class="${v===n?'on':''}">${l}</button>`).join('')}</div>
+ <div class="card"><div class="row sp"><div class="k">Last ${rng} · average</div><span class="mu sm">vs the ${rng} before</span></div>
+ <div class="vit vsum">${head.map(fmtH).join('')}</div>
+ ${short?`<div class="mu sm" style="margin-top:8px">Your Health history starts ${new Date(ymdToT(first)).toLocaleDateString(undefined,{month:'short',day:'numeric'})}, so this covers less than a full ${rng}.</div>`:''}</div>
+ <div class="card"><div class="row sp"><div class="k">Recovery</div><span class="mu sm">${cn>90?'weekly averages':'daily'}</span></div>
+ ${rs.length?`<div class="rbars">${bars.map(x=>`<i style="height:${x.v===null?0:x.v}%;background:${x.v===null?'none':band(x.v)}" title="${x.d}"></i>`).join('')}</div>
+ <div class="row sp mu sm"><span>avg <b style="color:var(--tx)">${Math.round(rAvg)}%</b></span><span><span style="color:var(--good)">●</span> ${cnt('g')} <span style="color:var(--warn)">●</span> ${cnt('y')} <span style="color:var(--bad)">●</span> ${cnt('r')} days</span></div>
+ <div class="brk"><div><div class="k">Nights at need</div><div class="stat" style="font-size:20px">${sl.length?sl.filter(x=>x>=S.goals.sleep-.25).length+'<span class="mu sm"> / '+sl.length+'</span>':'—'}</div></div><div><div class="k">Best day</div><div class="stat" style="font-size:20px">${Math.max(...rs.map(r=>r.score))}%</div></div><div><div class="k">Lowest day</div><div class="stat" style="font-size:20px">${Math.min(...rs.map(r=>r.score))}%</div></div></div>
+ <div class="mu sm" style="margin-top:10px">How recovery is scored <button class="info" data-ex="rec">i</button></div>`:'<div class="mu sm" style="margin-top:8px">No recovery scores in this range yet.</div>'}</div>`;
+ h+=screenHTML();
  const keys=new Set();for(const x of H.days)for(const k in x)if(num(x[k])!==null)keys.add(k);const known=new Set(METRICS.map(m=>m[0]));
  const list=METRICS.filter(m=>keys.has(m[0])).concat([...keys].filter(k=>!known.has(k)).map(k=>[k,k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()),'',1,0,'Other']));
  const missing=METRICS.filter(m=>!keys.has(m[0])&&m[5]!=='Body').map(m=>m[1]);
- const tile=([k,l,u,dp,dir,grp])=>{const all=H.days.filter(x=>num(x[k])!==null),last=all[all.length-1],pts=rows.filter(x=>num(x[k])!==null),f=v=>dp?r1(v):fmtN(v);const mu=pts.length?avg(pts.map(x=>x[k])):null;
-  let dl='';if(mu&&pts.length>1){const p=(last[k]-mu)/mu*100;const good=dir===0||Math.abs(p)<1?null:(p>0)===(dir>0);dl=`<span class="dlt ${good===null?'':good?'up':'dn'}">${Math.abs(p)<1?'=':p>0?'▲':'▼'} ${Math.abs(Math.round(p))}%</span>`}
-  return`<div class="card vt"><div class="row sp"><div class="k">${l}</div>${dl}</div><div class="stat">${f(last[k])}<span class="mu sm"> ${u}</span></div>${spark(pts,k,lo,vRange,GCOL[grp])}<div class="row sp mu sm"><span>${mu===null?'no data in range':'avg '+f(mu)}</span><span>${last.date===t?'today':new Date(ymdToT(last.date)).toLocaleDateString([],{month:'short',day:'numeric'})}</span></div></div>`};
- let h=healthSeg('vitals')+`<div class="card"><div class="row sp"><div class="k">Recovery</div><div class="seg tiny" style="width:110px">${[30,90].map(n=>`<button data-vr="${n}" class="${vRange===n?'on':''}">${n}D</button>`).join('')}</div></div>
- ${rs.length?`<div class="rbars">${rb.map(x=>`<i style="height:${x?x.score:0}%;background:${x?BAND[x.band]:'none'}"></i>`).join('')}</div><div class="row sp mu sm"><span>avg <b style="color:var(--tx)">${Math.round(avg(rs.map(x=>x.score)))}%</b></span><span><span style="color:var(--good)">●</span> ${cnt('g')} <span style="color:var(--warn)">●</span> ${cnt('y')} <span style="color:var(--bad)">●</span> ${cnt('r')} days</span></div>
- ${L?`<div class="brk"><div><div class="k">HRV</div><div class="stat" style="font-size:20px">${L.hrv?Math.round(L.hrv.v):'—'}</div><div class="mu sm">${L.hrv?'baseline '+Math.round(L.hrv.mu):'no baseline'}</div></div><div><div class="k">Resting HR</div><div class="stat" style="font-size:20px">${L.rhr?Math.round(L.rhr.v):'—'}</div><div class="mu sm">${L.rhr?'baseline '+Math.round(L.rhr.mu):'no baseline'}</div></div><div><div class="k">Sleep</div><div class="stat" style="font-size:20px">${L.sleep!==undefined?L.sleep+'%':'—'}</div><div class="mu sm">of ${S.goals.sleep} h need</div></div></div>
- <div class="mu sm" style="margin-top:10px">${dayLabel(Ld)}: <b style="color:${BAND[L.band]}">${L.score}%</b>. <button class="info" data-ex="rec">i</button></div>`:''}`:'<div class="mu sm" style="margin-top:8px">Needs HRV or sleep from Health. It fills in as soon as health.json has a few days of data.</div>'}</div>`;
- h+=screenHTML();
+ const tile=([k,l,u,dp,dir,grp])=>{const f=v=>dp?r1(v):fmtN(v),cur=vAvg(k,lo,t),prev=vAvg(k,plo,phi),all=H.days.filter(x=>num(x[k])!==null),last=all[all.length-1];
+  const pts=vSeries(d=>{const x=H.days.find(q=>q.date===d);return x&&num(x[k])!==null?x[k]:null},clo,cn).filter(p=>p.v!==null).map(p=>({date:p.d,[k]:p.v}));
+  return`<div class="card vt"><div class="row sp"><div class="k">${l}</div>${cur===null?'':vCmp(cur,prev,dir,k==='sleepHours'?'min':'pct')}</div><div class="stat">${cur===null?'—':f(cur)}<span class="mu sm"> ${cur===null?'':u}</span></div>${spark(pts,k,clo,cn>90?Math.ceil(cn/7)*7:cn,GCOL[grp])}<div class="row sp mu sm"><span>${cur===null?'no data in range':lbl+' avg'}</span><span>latest ${f(last[k])} · ${last.date===t?'today':new Date(ymdToT(last.date)).toLocaleDateString([],{month:'short',day:'numeric'})}</span></div></div>`};
  let grp='';for(const m of list){if(m[5]!==grp){if(grp)h+='</div>';grp=m[5];h+=`<h2>${grp}</h2><div class="grid2">`}h+=tile(m)}if(grp)h+='</div>';
  if(!list.length)h+='<div class="card mu sm">No Health data yet. See HEALTH_SYNC.md for how the file is produced.</div>';
  else if(missing.length)h+=`<h2>Not in your export yet</h2><div class="card mu sm">${missing.join(' · ')}<div style="margin-top:8px">Add any of these to the Health export and a tile appears here automatically. Field names are in HEALTH_SYNC.md.</div></div>`;
- const V=$('#view');V.innerHTML=h;$('#scrAdd').onclick=()=>screenSheet(vitals);V.onclick=ev=>{const b=ev.target.closest('[data-vr]');if(b){vRange=+b.dataset.vr;vitals()}}}
+ const V=$('#view');V.innerHTML=h;$('#scrAdd').onclick=()=>screenSheet(vitals);V.onclick=ev=>{const b=ev.target.closest('[data-vr]');if(b){vRange=+b.dataset.vr;const y=scrollY;vitals();scrollTo(0,y)}}}
 
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ex]');if(b){ev.stopPropagation();explain(b.dataset.ex)}},true);
 window.LIFT={habitDay,habitStats,savings,mealsCSV,habitsCSV,get S(){return S},get H(){return H},target,nextDay,stalled,e1rm,toCSV,readiness,recovery,sleepPerf,strain,hv,dayStack,stackStreak,hStreak,runLen,weekRate,impact,weightSeries,sleepRec,sleepDebt,consistency,leanFatSeries,compLatest,weeklyRate,loadHealth};
