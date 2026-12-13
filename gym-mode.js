@@ -22,8 +22,9 @@ const Gym=(()=>{
  function prFor(x,e,s){const prev=bestE1(e,x.id);if(!(prev>0))return null;const cur=e1rm(+s.w,+s.r);const earlier=Math.max(0,...e.sets.filter(q=>q.done&&q!==s).map(q=>e1rm(+q.w,+q.r)));return cur>prev&&cur>earlier?{cur:r1(cur),prev:r1(prev)}:null}
  function render(){const x=W();if(!x)return go('home');clearInterval(clockInt);lock();document.body.classList.add('gym');document.body.appendChild($('#timer'));
   if(ei===null||ei>=x.entries.length){const n=nextOpen(x);ei=n<0?Math.max(0,x.entries.length-1):n;si=null}
-  $('#title').textContent=x.dayName;$('#topRight').innerHTML=`<button id="fin" style="background:var(--ac2);color:#00231a;font-weight:700">Finish</button>`;
-  const d=doneSets(x),tot=allSets(x),pct=tot?d/tot*100:0;
+  $('#title').textContent=x.dayName;const d=doneSets(x),tot=allSets(x),pct=tot?d/tot*100:0;
+  // nothing logged yet: the top button cancels (nothing is saved); after the first set it finishes
+  $('#topRight').innerHTML=d?`<button id="fin" style="background:var(--ac2);color:#00231a;font-weight:700">Finish</button>`:`<button id="fin" class="fin-cancel">Cancel</button>`;
   if(!x.entries.length){$('#view').innerHTML=`<div class="gm-top"><span class="gm-clock" id="gmClock">${mmss(Date.now()-x.date)}</span><div id="gmTimerSlot"></div></div><div class="card mu sm">Empty workout. Add whatever you end up doing.</div><button class="big" id="gmAddEx">+ Add exercise</button><button id="gmList" class="gm-link">List view</button><button class="danger" id="discard" style="width:100%;margin-top:16px">Discard workout</button>`;$('#gmTimerSlot').appendChild($('#timer'));return bind()}
   const e=x.entries[ei];if(si===null||si>=e.sets.length)si=curSet(e);const s=e.sets[si];const t=target({...e,sets:Math.max(1,e.sets.length)},x.id);
   const allDone=d===tot,exDone=e.sets.every(q=>q.done),nx=nextOpen(x,ei+1),nxt=nx>=0&&nx!==ei?x.entries[nx]:null;
@@ -89,5 +90,8 @@ const Gym=(()=>{
  return{render,onTick,timerLabel,unlock,reset:()=>{ei=null;si=null},audio}
 })();
 // shared finish (list view and gym mode)
-function finishWorkout(){const W=S.active;if(!W)return;const done=W.entries.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);if(!done&&!confirm('No sets logged. Finish anyway?'))return;
- W.entries.forEach(e=>e.sets=e.sets.filter(s=>s.done));W.entries=W.entries.filter(e=>e.sets.length);let sum=null;if(done){W.end=Date.now();sum=summary(W);S.sessions.push(W)}S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today');if(sum)summarySheet(sum)}
+function discardWorkout(){S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today');toast('Workout cancelled. Nothing was saved.')}
+// a workout with no logged sets is never saved, so it can't affect history, streaks or muscle recovery
+function finishWorkout(){const W=S.active;if(!W)return;const done=W.entries.reduce((n,e)=>n+e.sets.filter(s=>s.done&&Number(s.r)>0).length,0);
+ if(!done){if(confirm('Cancel this workout? Nothing has been logged, so nothing will be saved.'))discardWorkout();return}
+ W.entries.forEach(e=>e.sets=e.sets.filter(s=>s.done&&Number(s.r)>0));W.entries=W.entries.filter(e=>e.sets.length);let sum=null;if(done){W.end=Date.now();sum=summary(W);S.sessions.push(W)}S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today');if(sum)summarySheet(sum)}

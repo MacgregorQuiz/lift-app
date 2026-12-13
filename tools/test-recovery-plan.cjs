@@ -22,5 +22,18 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  r=await ev(()=>LIFT.S.active.entries.filter(e=>e.recoveryNote).map(e=>e.muscle));assert.ok(r.includes('Chest')||r.includes('Back'),'recovering muscle trimmed');
  const planned=await ev(()=>{const d=LIFT.S.days.find(x=>x.name==='Upper B');const e=LIFT.S.active.entries.find(q=>q.recoveryNote);return Number(d.exercises.find(x=>x.name===e.name).sets)-e.sets.length});assert.equal(planned,1);
  await ev(()=>{LIFT.S.active=null;save()});
- assert.deepEqual(errs,[]);console.log('PASS: recovery-aware pick, switch explanation, recovery sheet, set trimming');
+ // a leg day must not mark back as worked: no back trim, no back source, back fully recovered
+ r=await ev(()=>{LIFT.S.sessions=[];__log('Lower A',2);const F=Recovery.fatigue();startWorkout(LIFT.S.days.find(d=>d.name==='Upper B'));return{back:F.Back,notes:LIFT.S.active.entries.filter(e=>e.recoveryNote).map(e=>e.muscle)}});
+ assert.equal(r.back.fresh,100);assert.equal(r.back.last,null);assert.deepEqual(r.notes,[]);await ev(()=>{LIFT.S.active=null;save()});
+ // the trim note names where the fatigue came from
+ r=await ev(()=>{LIFT.S.sessions=[];__log('Upper A',30);startWorkout(LIFT.S.days.find(d=>d.name==='Upper B'));return LIFT.S.active.entries.filter(e=>e.muscle==='Back'&&e.recoveryNote).map(e=>e.recoveryNote)});
+ assert.ok(r.length>0);assert.match(r[0],/^Back: \d+ hard sets in Upper A, (today|yesterday) · one set fewer$/);await ev(()=>{LIFT.S.active=null;save()});
+ // indirect help alone never trims (biceps from back work), and sets that weren't logged don't count
+ r=await ev(()=>{LIFT.S.sessions=[];__log('Upper A',20);const s=LIFT.S.sessions[0];s.entries.forEach(e=>{if(e.muscle==='Biceps')e.sets.forEach(x=>x.done=false)});const F=Recovery.fatigue();return{bic:F.Biceps,rec:Recovery.recovering(F.Biceps)}});
+ assert.equal(r.rec,false);assert.ok(r.bic.src.every(s=>s.kind==='assist'));
+ // starting by accident: Cancel until a set is logged, and cancelling saves nothing
+ await ev(()=>{LIFT.S.sessions=[];save()});await p.click('nav [data-v="home"]');await p.click('#start');await p.waitForSelector('#gmLog');
+ assert.equal(await p.textContent('#fin'),'Cancel');await p.click('#fin');
+ assert.equal(await ev(()=>!!LIFT.S.active),false);assert.equal(await ev(()=>LIFT.S.sessions.length),0);
+ assert.deepEqual(errs,[]);console.log('PASS: recovery-aware pick, switch explanation, recovery sheet, set trimming, direct-only trims with sources, cancel saves nothing');
  }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
