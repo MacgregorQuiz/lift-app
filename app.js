@@ -292,6 +292,7 @@ window.addEventListener('pageshow',()=>loadHealth({force:true}));
 const hDay=d=>H.days.find(x=>x.date===d)||null;
 const hasHealth=()=>H.days.length>0;
 const num=v=>typeof v==='number'&&isFinite(v)?v:null;
+const metricValue=(x,key)=>key==='zeppSleepHrvMs'&&!TrainingCoach.isZeppSleepHrv(x)?null:num(x[key]);
 function healthChip(){return `<button class="chip" data-health-setup="1">Health · ${H.updated?'export '+esc(ago(Date.parse(H.updated))):'connect'}</button>`}
 function stepsFor(d){const m=S.manual[d];if(m&&num(m.steps)!==null)return m.steps;const h=hDay(d);return h?num(h.steps):null}
 function sleepFor(d){return sleepRec(d).hours}
@@ -334,17 +335,17 @@ function dayLabel(d){const t=ymd();return d===t?'Today':d===addDays(t,-1)?'Yeste
 function dialSvg(pct,col,sw=7){const r=50-sw/2,L=2*Math.PI*r,f=Math.max(0,Math.min(1,(pct||0)/100));
  return`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="${sw}"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-f)}" transform="rotate(-90 50 50)"/></svg>`}
 function dial(k,label,v,col,sub){return`<button class="dial" data-dial="${k}" style="--c:${col}"><div class="dw">${dialSvg(v,col)}<div class="dv"><b>${v===null?'—':v}</b>${v===null||k==='strain'?'':'<i>%</i>'}</div></div><span class="dl">${label}</span><span class="ds">${sub||'&nbsp;'}</span></button>`}
-function vsBase(key,d,v,dir){const b=baseAt(key,d);if(v===null||!b||!b.mu)return'<span class="dlt">&nbsp;</span>';const p=(v-b.mu)/b.mu*100;if(Math.abs(p)<1)return'<span class="dlt">at baseline</span>';const good=dir===0?null:(p>0)===(dir>0);return`<span class="dlt ${good===null?'':good?'up':'dn'}">${p>0?'▲':'▼'} ${Math.abs(Math.round(p))}% vs 30d</span>`}
+function vsBase(key,d,v,dir,b=baseAt(key,d)){if(v===null||!b||!b.mu)return'<span class="dlt">&nbsp;</span>';const p=(v-b.mu)/b.mu*100;if(Math.abs(p)<1)return'<span class="dlt">at baseline</span>';const good=dir===0?null:(p>0)===(dir>0);return`<span class="dlt ${good===null?'':good?'up':'dn'}">${p>0?'▲':'▼'} ${Math.abs(Math.round(p))}% vs 30d</span>`}
 function stackMini(d){return STACKS.map(([k,l])=>{const hs=S.habits.filter(h=>h.stack===k);if(!hs.length)return'';return`<div class="smrow"><span class="k">${l}</span><div class="smn" style="--c:${STC[k]}">${hs.map(h=>{const v=hv(h,d);return`<i class="${hit(h,v)&&v>=1?'on':v>0?'half':''}"></i>`}).join('')}</div></div>`}).join('')}
 function today(){const g=S.goals,t=ymd(),D=ovDate||autoDay();
  $('#title').textContent='Overview';$('#sub').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});$('#topRight').innerHTML=syncChip();
- const rec=recovery(D),sp=sleepPerf(D),stn=strain(D),sr=sleepRec(D),h=hDay(D)||{},steps=stepsFor(D);
+ const rec=recovery(D),sp=sleepPerf(D),stn=strain(D),sr=sleepRec(D),h=hDay(D)||{},steps=stepsFor(D),hrv=hrvFor(D);
  const n=weekCount(weekStart()),ft=foodTot(t),nd=plannedDay(nextDay()),ser=withMA(weightSeries()),lw=ser[ser.length-1],rate=weeklyRate(),rc=recap(),stk=streak(),m=S.manual[t]||{},ds=dayStack(t),ss=stackStreak();
  const hsync=H.updated&&!isNaN(new Date(H.updated))?'Health export '+ago(new Date(H.updated).getTime()):'No Health data yet';
  const vt=(l,val,unit,dl)=>`<div><div class="k">${l}</div><div class="stat">${val===null?'—':val}${val===null?'':`<small>${unit}</small>`}</div>${dl}</div>`;
  $('#view').innerHTML=`<div class="daybar"><button id="dPrev" aria-label="Previous day">‹</button><div><div class="dayname">${dayLabel(D)}</div><div class="mu sm" style="text-align:center">${new Date(ymdToT(D)).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${hsync}</div></div><button id="dNext" aria-label="Next day" ${D>=t?'disabled':''}>›</button></div>
  <div class="dials">${dial('sleep','Sleep',sp,'var(--sleep)',sr.hours===null?'no data':hm(sr.hours))}${dial('rec','Recovery',rec?rec.score:null,rec?BAND[rec.band]:'var(--mu)',rec?{g:'primed',y:'steady',r:'run down'}[rec.band]:'no data')}${dial('strain','Strain',stn?stn.score:null,'var(--strain)',stn?stn.label.toLowerCase():'no data')}</div>
- <div class="card vit">${vt('HRV',num(h.hrv)===null?null:Math.round(h.hrv),'ms',vsBase('hrv',D,num(h.hrv),1))}${vt('Resting HR',num(h.restingHR)===null?null:Math.round(h.restingHR),'bpm',vsBase('restingHR',D,num(h.restingHR),-1))}${vt('Sleep',sr.hours===null?null:r1(sr.hours),'h',`<span class="dlt">need ${g.sleep} h</span>`)}
+ <div class="card vit">${vt(hrv?.label||'HRV',hrv?Math.round(hrv.value):null,'ms',vsBase('hrv',D,hrv?.value??null,1,hrv))}${vt('Resting HR',num(h.restingHR)===null?null:Math.round(h.restingHR),'bpm',vsBase('restingHR',D,num(h.restingHR),-1))}${vt('Sleep',sr.hours===null?null:r1(sr.hours),'h',`<span class="dlt">need ${g.sleep} h</span>`)}
  ${vt('Steps',steps===null?null:fmtN(steps),'',`<span class="dlt ${steps!==null&&steps>=g.steps?'up':''}">goal ${fmtN(g.steps)}</span>`)}${vt('Active',num(h.activeKcal)===null?null:fmtN(h.activeKcal),'kcal',vsBase('activeKcal',D,num(h.activeKcal),1))}${vt('Lifts',n+'/'+g.lifts,'wk',`<span class="dlt ${stk?'up':''}">${stk?stk+'-week streak':'this week'}</span>`)}</div>
  ${healthSyncCardIfNeeded()}
   ${coachHTML()}
@@ -420,12 +421,12 @@ function consistency(){const N=sleepNights(14);const sdOf=v=>{if(v.length<3)retu
  return{sd:B.sd,wsd:W?W.sd:null,wavg:W?W.mu:null,score:Math.max(0,Math.min(100,Math.round(100-B.sd))),avg:B.mu+720,n:N.filter(x=>x.bed).length,label:B.sd<=30?'Locked in':B.sd<=60?'Fairly steady':'Irregular'}}
 function bedLate(bed){const b=sinceNoon(tod(bed)),t=sinceNoon(tod(S.goals.bed));return b===null?null:b-t}
 function lastSleep(){for(let i=0;i<90;i++){const d=addDays(ymd(),-i);const r=sleepRec(d);if(r.hours!==null)return{date:d,...r}}return null}
-function baseline(key,days=30){const v=H.days.filter(x=>x.date>=addDays(ymd(),-days)&&num(x[key])!==null).map(x=>x[key]);if(v.length<5)return null;const mu=v.reduce((a,b)=>a+b)/v.length;const sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/v.length);return{mu,lo:mu-sd,hi:mu+sd}}
+function baseline(key,days=30){const v=H.days.filter(x=>x.date>=addDays(ymd(),-days)&&metricValue(x,key)!==null).map(x=>x[key]);if(v.length<(key==='zeppSleepHrvMs'?7:5))return null;const mu=v.reduce((a,b)=>a+b)/v.length;const sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/v.length);return{mu,lo:mu-sd,hi:mu+sd}}
 let sleepRange=7;
 function sleepView(){const g=S.goals;const d=ymd();$('#title').textContent='Health';$('#sub').textContent='Sleep';$('#topRight').innerHTML=healthChip();
  const L=lastSleep();const isToday=L&&L.date===d;const debt=sleepDebt();const con=consistency();const late=L?bedLate(L.bed):null;const m=S.manual[d]||{};
  const st=L&&[L.deep,L.rem,L.light,L.awake].some(x=>x!==null)?[['Deep',L.deep,'#5f7fb0'],['REM',L.rem,'#8fb4d9'],['Light',L.light,'#2c9cff'],['Awake',L.awake,'#ff9f0a']].filter(x=>x[1]!==null&&x[1]>0):null;const stT=st?st.reduce((a,x)=>a+x[1],0):0;
- const hrvB=baseline('hrv'),rhrB=baseline('restingHR');
+ const source=latestHrv(addDays(d,-30)),hrvB=baseline(source.key),rhrB=baseline('restingHR');
  $('#view').innerHTML=healthSeg('sleep')+`<div class="card">${L?`<div class="row sp"><div class="k">${isToday?'Last night':'Latest night · '+fmtD(ymdToT(L.date))}</div><span class="mu sm">${L.src==='manual'?'manual':'Health'}</span></div>
  <div class="rings" style="margin-top:8px">${rings([{v:L.hours,max:g.sleep,c:['#5f7fb0','#8fb4d9']}],110,14)}<div class="legend"><div><div class="t" style="color:#8fb4d9">Asleep</div><b id="slH">${hm(L.hours)}</b> <span class="mu sm">/ ${g.sleep} h</span></div>
  ${L.score!==null?`<div><div class="t" style="color:var(--mu)">Watch score</div><b>${L.score}</b></div>`:''}<div><div class="t" style="color:var(--mu)">Bed → wake</div><b style="font-size:16px">${fmtMin(tod(L.bed))} → ${fmtMin(tod(L.wake))}</b></div></div></div>
@@ -435,7 +436,7 @@ function sleepView(){const g=S.goals;const d=ymd();$('#title').textContent='Heal
  <div class="grid2"><div class="card"><div class="row sp"><div class="k">Sleep debt</div><button class="info" data-ex="debt">i</button></div><div class="stat" id="debt">${debt.n?hm(debt.debt):'—'}</div><div class="mu sm">${debt.n?`short of your ${g.sleep} h need over the last ${debt.n} tracked night${debt.n>1?'s':''}`:'no nights tracked'}</div></div>
  <div class="card"><div class="row sp"><div class="k">Bedtime</div><button class="info" data-ex="cons">i</button></div><div class="stat" id="cons">${con?'±'+Math.round(con.sd)+'<span class="mu sm"> min</span>':'—'}</div><div class="mu sm">${con?`${con.label} · usually ${fmtMin(con.avg)}${con.wsd!==null?' · wake ±'+Math.round(con.wsd)+' min':''}`:'needs 3+ nights'}</div></div></div>
  <div class="card"><div class="row sp"><div class="k">Duration</div><div class="seg" style="margin:0;width:120px"><button data-sr="7" class="${sleepRange===7?'on':''}">7d</button><button data-sr="30" class="${sleepRange===30?'on':''}">30d</button></div></div><canvas id="sch" width="700" height="360" style="height:180px"></canvas></div>
- ${hrvB||rhrB?`<div class="card"><div class="k">HRV · 30 days</div><canvas id="hrvch" width="700" height="300" style="height:150px"></canvas><div class="mu sm">${hrvB?`baseline ${Math.round(hrvB.mu)} ms (band = ±1 SD)`:'not enough HRV data'}</div>
+ ${hrvB||rhrB?`<div class="card"><div class="k">${source.label} · 30 days</div><canvas id="hrvch" width="700" height="300" style="height:150px"></canvas><div class="mu sm">${hrvB?`baseline ${Math.round(hrvB.mu)} ms (band = ±1 SD)`:'not enough HRV data'}</div>
  <div class="k" style="margin-top:12px">Resting HR · 30 days</div><canvas id="rhrch" width="700" height="300" style="height:150px"></canvas><div class="mu sm">${rhrB?`baseline ${Math.round(rhrB.mu)} bpm`:'not enough resting-HR data'}</div></div>`:''}
  <div class="card"><div class="k">Log last night manually</div><div class="mu sm">For nights you didn't wear the watch. Manual entries win over Health for that date.</div>
  <div class="f" style="grid-template-columns:1fr 1fr 1fr;align-items:end"><label>Bedtime<input id="sBed" type="time" value="${m.bed?String(m.bed).slice(11,16):''}"></label><label>Wake<input id="sWake" type="time" value="${m.wake?String(m.wake).slice(11,16):''}"></label><label>Score<input id="sScore" type="number" inputmode="numeric" value="${num(m.score)??''}" placeholder="opt."></label></div>
@@ -446,7 +447,7 @@ function sleepView(){const g=S.goals;const d=ymd();$('#title').textContent='Heal
    const bedDay=bm>=wm?addDays(d,-1):d;const o=Object.assign({},S.manual[d]||{},{sleep:r1(dur/60),bed:bedDay+'T'+bt+':00',wake:d+'T'+wt+':00'});const sc=$('#sScore').value;if(sc!=='')o.score=Math.max(0,Math.min(100,+sc));else delete o.score;S.manual[d]=o;save();return sleepView()}
   if(b.id==='sClr'){const o=S.manual[d];delete o.sleep;delete o.bed;delete o.wake;delete o.score;if(!Object.keys(o).length)delete S.manual[d];save();return sleepView()}};
  barChart($('#sch'),sleepNights(sleepRange).map(x=>({d:x.date,v:x.hours})),g.sleep);
- if($('#hrvch')){const hs=H.days.filter(x=>x.date>=addDays(d,-30));lineChart($('#hrvch'),hs.filter(x=>num(x.hrv)!==null).map(x=>({t:ymdToT(x.date),a:x.hrv})),['#19e3b1'],'No HRV data',hrvB,'ms');lineChart($('#rhrch'),hs.filter(x=>num(x.restingHR)!==null).map(x=>({t:ymdToT(x.date),a:x.restingHR})),['#ff5a6e'],'No resting-HR data',rhrB,'bpm')}}
+ if($('#hrvch')){const hs=H.days.filter(x=>x.date>=addDays(d,-30));lineChart($('#hrvch'),hs.filter(x=>metricValue(x,source.key)!==null).map(x=>({t:ymdToT(x.date),a:x[source.key]})),['#19e3b1'],'No HRV data',hrvB,'ms');lineChart($('#rhrch'),hs.filter(x=>num(x.restingHR)!==null).map(x=>({t:ymdToT(x.date),a:x.restingHR})),['#ff5a6e'],'No resting-HR data',rhrB,'bpm')}}
 function barChart(c,pts,goal){const x=c.getContext('2d');const W=c.width,Hh=c.height,p=40,bot=30;x.clearRect(0,0,W,Hh);x.font='20px -apple-system,Inter,sans-serif';x.fillStyle=cssv('--mu');
  if(!pts.some(q=>q.v!==null)){x.fillText('No sleep data in this range',p,Hh/2);return}const mx=Math.max(10,...pts.map(q=>q.v||0));const Y=v=>Hh-bot-v/mx*(Hh-bot-12);const bw=(W-p-8)/pts.length;
  x.strokeStyle=cssv('--grid');for(const v of[0,4,8]){x.beginPath();x.moveTo(p,Y(v));x.lineTo(W,Y(v));x.stroke();x.fillText(v+'h',0,Y(v)+7)}
@@ -517,13 +518,24 @@ function mealsCSV(){const t=ymd();const ds=new Set(Object.keys(S.meals));const s
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;const clamp=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
 const BAND={g:'var(--good)',y:'var(--warn)',r:'var(--bad)'};
 // mean/SD of a metric over the 30 days before d (needs 5+ readings)
-function baseAt(key,d,days=30){return memo('b'+key+d+days,()=>{const lo=addDays(d,-days);const v=H.days.filter(x=>x.date>=lo&&x.date<d&&num(x[key])!==null).map(x=>x[key]);if(v.length<5)return null;const mu=avg(v);return{mu,sd:Math.sqrt(avg(v.map(x=>(x-mu)**2)))||1,n:v.length}})}
+function baseAt(key,d,days=30){return memo('b'+key+d+days,()=>{const lo=addDays(d,-days);const v=H.days.filter(x=>x.date>=lo&&x.date<d&&metricValue(x,key)!==null).map(x=>x[key]);if(v.length<5)return null;const mu=avg(v);return{mu,sd:Math.sqrt(avg(v.map(x=>(x-mu)**2)))||1,n:v.length}})}
+function hrvFor(d){return memo('hrv'+d,()=>{
+ const row=hDay(d);if(!row)return null;
+ const lo=addDays(d,-30),prior=H.days.filter(x=>x.date>=lo&&x.date<d);
+ return TrainingCoach.hrvSignal(row,prior,Date.now(),5);
+})}
+function latestHrv(since){
+ for(let i=H.days.length-1;i>=0&&H.days[i].date>=since;i--){
+  const signal=hrvFor(H.days[i].date);if(signal)return signal;
+ }
+ return {key:'hrv',label:'HRV'};
+}
 // Sleep: hours asleep as a share of your sleep goal
 function sleepPerf(d){const h=sleepRec(d).hours;return h===null?null:Math.round(clamp(h/S.goals.sleep*100))}
 // Recovery: HRV vs your 30-day baseline (50%), resting HR vs baseline (20%), sleep (30%).
 // A normal day with a normal night lands near 60, so green (67+) means better than your usual. Needs HRV or resting HR.
 function recovery(d){return memo('rec'+d,()=>{const h=hDay(d)||{};const parts=[];const o={};
- const hv_=num(h.hrv),hb=baseAt('hrv',d);if(hv_!==null&&hb){parts.push([.5,clamp(50+25*(hv_-hb.mu)/hb.sd)]);o.hrv={v:hv_,mu:hb.mu}}
+ const signal=hrvFor(d);if(signal?.mu){parts.push([.5,clamp(50+25*(signal.value-signal.mu)/signal.sd)]);o.hrv={v:signal.value,mu:signal.mu,label:signal.label}}
  const rv=num(h.restingHR),rb=baseAt('restingHR',d);if(rv!==null&&rb){parts.push([.2,clamp(50-25*(rv-rb.mu)/rb.sd)]);o.rhr={v:rv,mu:rb.mu}}
  if(!parts.length)return null;
  const sp=sleepPerf(d);if(sp!==null){parts.push([.3,clamp(100-(100-sp)*3)]);o.sleep=sp}
@@ -630,14 +642,37 @@ const METRICS=[['hrv','HRV','ms',0,1,'Recovery'],['restingHR','Resting HR','bpm'
  ['steps','Steps','',0,1,'Activity'],['activeKcal','Active energy','kcal',0,1,'Activity'],['basalKcal','Resting energy','kcal',0,0,'Activity'],['exerciseMin','Exercise','min',0,1,'Activity'],['standHours','Stand hours','h',0,1,'Activity'],['distanceMi','Distance','mi',1,1,'Activity'],['flights','Flights climbed','',0,1,'Activity'],['mindfulMin','Mindful','min',0,1,'Activity'],['daylightMin','Daylight','min',0,1,'Activity'],
  ['dietaryKcal','Calories eaten','kcal',0,0,'Fuel'],['dietaryProteinG','Protein eaten','g',0,1,'Fuel'],['waterOz','Water','oz',0,1,'Fuel'],
  ['weightLb','Weight','lb',1,0,'Body'],['bodyFatPct','Body fat','%',1,0,'Body'],['leanMassLb','Lean mass','lb',1,1,'Body'],['muscleMassLb','Muscle','lb',1,1,'Body'],['bmi','BMI','',1,0,'Body'],['bodyWaterPct','Body water','%',1,0,'Body'],['visceralFat','Visceral fat','',0,-1,'Body'],['bmr','BMR','kcal',0,0,'Body']];
-const GCOL={Recovery:'var(--good)',Sleep:'var(--sleep)',Activity:'var(--strain)',Fuel:'#ff9f0a',Body:'var(--ac)',Other:'var(--mu)'};
+// Vendor metrics are optional. Keep each measurement method on its own trend.
+const ZEPP_METRICS=[
+ ['zeppSleepHrvMs','Sleep HRV','ms',1],['zeppHrvRmssdMs','Daily RMSSD','ms',1],
+ ['zeppHrvSdnnMs','Daily SDNN','ms',1],['zeppReadiness','Zepp readiness','/100'],
+ ['zeppSleepRHR','Sleep resting HR','bpm'],['zeppHrvBaselineMs','Zepp HRV baseline','ms',1],
+ ['zeppStressAvg','Average stress','/100'],['zeppStressMin','Lowest stress','/100'],
+ ['zeppStressMax','Peak stress','/100'],['zeppStressHighPct','High stress','%',1],
+ ['zeppStressRelaxedPct','Relaxed','%',1],['zeppStressNormalPct','Normal stress','%',1],
+ ['zeppStressMediumPct','Medium stress','%',1],
+ ['zeppBioCharge','BioCharge','/100'],['zeppBioChargeMin','Low BioCharge','/100'],
+ ['zeppBioChargeMax','Peak BioCharge','/100'],['zeppWeeklyLoad','Weekly load','pts'],
+ ['zeppBioChargeMental','Mental charge','/100'],['zeppBioChargePhysical','Physical charge','/100'],
+ ['zeppLowZoneMin','Low zone','min'],['zeppMediumZoneMin','Medium zone','min'],
+ ['zeppHighZoneMin','High zone','min'],
+ ['zeppDailyLoad','Daily load','pts'],['zeppAcuteLoad','Acute load','pts',1],
+ ['zeppChronicLoad','Chronic load','pts',1],['zeppLoadBalance','Load balance','pts',1],
+ ['zeppLoadOptimalMin','Load range low','pts'],['zeppLoadOptimalMax','Load range high','pts'],
+ ['zeppTrimp','Training impulse','TRIMP',1],['zeppDailyPai','Daily PAI','pts'],
+ ['zeppTotalPai','Total PAI','pts'],['zeppSpo2Pct','Blood oxygen','%',1],
+ ['zeppAvgHR','Average HR','bpm'],['zeppMinHR','Minimum HR','bpm'],['zeppMaxHR','Peak HR','bpm'],
+ ['zeppKcal','Zepp calories','kcal'],['zeppRespiratoryRate','Respiratory rate','br/min',1],
+ ['zeppVo2Max','VO₂ max','mL/kg/min',1],['zeppActiveMin','Active time','min']
+].map(([key,label,unit,dp=0])=>[key,label,unit,dp,0,'Zepp']);
+const GCOL={Recovery:'var(--good)',Sleep:'var(--sleep)',Activity:'var(--strain)',Fuel:'#ff9f0a',Body:'var(--ac)',Zepp:'var(--ac)',Other:'var(--mu)'};
 function spark(pts,k,lo,n,col){if(pts.length<2)return'<div class="spk mu sm">1 reading</div>';const vs=pts.map(p=>p[k]);let a=Math.min(...vs),b=Math.max(...vs);if(a===b){a-=1;b+=1}const t0=ymdToT(lo);
  return`<svg class="spk" viewBox="0 0 100 28" preserveAspectRatio="none"><polyline points="${pts.map(p=>r1(Math.round((ymdToT(p.date)-t0)/dayMs)/(n-1)*100)+','+r1(26-(p[k]-a)/(b-a)*24)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.7" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
 // ----- Vitals: one range control drives every chart, average and comparison -----
 const VRANGES=[[7,'7D'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']];
 let vRange=30;
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-function vAvg(key,lo,hi){return mean(H.days.filter(x=>x.date>=lo&&x.date<=hi&&num(x[key])!==null).map(x=>x[key]))}
+function vAvg(key,lo,hi){return mean(H.days.filter(x=>x.date>=lo&&x.date<=hi&&metricValue(x,key)!==null).map(x=>x[key]))}
 function vCmp(cur,prev,dir,kind){if(cur===null||prev===null||!prev)return'<span class="dlt">no earlier data</span>';const d=cur-prev;
  const txt=kind==='pts'?`${Math.abs(Math.round(d))} pts`:kind==='min'?`${Math.abs(Math.round(d*60))} min`:`${Math.abs(Math.round(d/prev*100))}%`;
  const tiny=kind==='pts'?Math.abs(d)<1:kind==='min'?Math.abs(d*60)<3:Math.abs(d/prev)<.01;if(tiny)return'<span class="dlt">same as before</span>';
@@ -653,13 +688,14 @@ function vitals(){const t=ymd(),n=vRange,lo=addDays(t,-n+1),plo=addDays(lo,-n),p
  const sl=[];for(let d=lo;d<=t;d=addDays(d,1)){const x=sleepRec(d).hours;if(x!==null)sl.push(x)}
  const lbl=VRANGES.find(r=>r[0]===n)[1],rng=n===7?'7 days':n===30?'month':n===90?'3 months':n===180?'6 months':'year';
  // headline numbers for the range vs the period before it
+ const source=latestHrv(lo);
  const head=[['Recovery',rAvg===null?null:Math.round(rAvg),'%',vCmp(rAvg,pAvg,1,'pts')],
   ['Sleep',vAvg('sleepHours',lo,t),'h',vCmp(vAvg('sleepHours',lo,t),vAvg('sleepHours',plo,phi),1,'min'),v=>hm(v)],
-  ['HRV',vAvg('hrv',lo,t),'ms',vCmp(vAvg('hrv',lo,t),vAvg('hrv',plo,phi),1)],
+  [source.label,vAvg(source.key,lo,t),'ms',vCmp(vAvg(source.key,lo,t),vAvg(source.key,plo,phi),1)],
   ['Resting HR',vAvg('restingHR',lo,t),'bpm',vCmp(vAvg('restingHR',lo,t),vAvg('restingHR',plo,phi),-1)],
   ['Steps',vAvg('steps',lo,t),'',vCmp(vAvg('steps',lo,t),vAvg('steps',plo,phi),1)],
   ['Active',vAvg('activeKcal',lo,t),'kcal',vCmp(vAvg('activeKcal',lo,t),vAvg('activeKcal',plo,phi),1)]];
- const HK={Sleep:'sleepHours',HRV:'hrv','Resting HR':'restingHR',Steps:'steps',Active:'activeKcal'};
+ const HK={Sleep:'sleepHours',[source.label]:source.key,'Resting HR':'restingHR',Steps:'steps',Active:'activeKcal'};
  const fmtH=([l,v,u,c,f])=>`<div ${HK[l]?`data-vk="${HK[l]}" class="vk"`:''}><div class="k">${l}</div><div class="stat">${v===null?'—':f?f(v):(u==='%'?v:fmtN(v))}${v===null||f?'':`<small>${u}</small>`}</div>${v===null?'':c}</div>`;
  const clo=short?first:lo,cn=Math.round((ymdToT(t)-ymdToT(clo))/864e5)+1,bars=vSeries(d=>{const r=recovery(d);return r?r.score:null},clo,cn),band=v=>v>=67?'var(--good)':v>=34?'var(--warn)':'var(--bad)';
  let h=healthSeg('vitals')+`<div class="seg vrange">${VRANGES.map(([v,l])=>`<button data-vr="${v}" class="${v===n?'on':''}">${l}</button>`).join('')}</div>
@@ -672,11 +708,12 @@ function vitals(){const t=ymd(),n=vRange,lo=addDays(t,-n+1),plo=addDays(lo,-n),p
  <div class="brk"><div><div class="k">Nights at need</div><div class="stat" style="font-size:20px">${sl.length?sl.filter(x=>x>=S.goals.sleep-.25).length+'<span class="mu sm"> / '+sl.length+'</span>':'—'}</div></div><div><div class="k">Best day</div><div class="stat" style="font-size:20px">${Math.max(...rs.map(r=>r.score))}%</div></div><div><div class="k">Lowest day</div><div class="stat" style="font-size:20px">${Math.min(...rs.map(r=>r.score))}%</div></div></div>
  <div class="mu sm" style="margin-top:10px">How recovery is scored <button class="info" data-ex="rec">i</button></div>`:'<div class="mu sm" style="margin-top:8px">No recovery scores in this range yet.</div>'}</div>`;
  h+=screenHTML();
- const keys=new Set();for(const x of H.days)for(const k in x)if(num(x[k])!==null)keys.add(k);const known=new Set(METRICS.map(m=>m[0]));
- const list=METRICS.filter(m=>keys.has(m[0])).concat([...keys].filter(k=>!known.has(k)).map(k=>[k,k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()),'',1,0,'Other']));
+ const keys=new Set();for(const x of H.days)for(const k in x)if(healthMetricKey(k)&&metricValue(x,k)!==null)keys.add(k);
+ const metrics=METRICS.concat(ZEPP_METRICS),known=new Set(metrics.map(m=>m[0]));
+ const list=metrics.filter(m=>keys.has(m[0])).concat([...keys].filter(k=>!known.has(k)).map(k=>[k,k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()),'',1,0,'Other']));
  const missing=METRICS.filter(m=>!keys.has(m[0])&&m[5]!=='Body').map(m=>m[1]);
- const tile=([k,l,u,dp,dir,grp])=>{const f=v=>dp?r1(v):fmtN(v),cur=vAvg(k,lo,t),prev=vAvg(k,plo,phi),all=H.days.filter(x=>num(x[k])!==null),last=all[all.length-1];
-  const pts=vSeries(d=>{const x=H.days.find(q=>q.date===d);return x&&num(x[k])!==null?x[k]:null},clo,cn).filter(p=>p.v!==null).map(p=>({date:p.d,[k]:p.v}));
+ const tile=([k,l,u,dp,dir,grp])=>{const f=v=>dp?r1(v):fmtN(v),cur=vAvg(k,lo,t),prev=vAvg(k,plo,phi),all=H.days.filter(x=>metricValue(x,k)!==null),last=all[all.length-1];
+  const pts=vSeries(d=>{const x=H.days.find(q=>q.date===d);return x&&metricValue(x,k)!==null?x[k]:null},clo,cn).filter(p=>p.v!==null).map(p=>({date:p.d,[k]:p.v}));
   return`<button class="card vt" data-vk="${k}"><div class="row sp"><div class="k">${l}</div>${cur===null||prev===null?'':vCmp(cur,prev,dir,k==='sleepHours'?'min':'pct')}</div><div class="stat">${cur===null?'—':f(cur)}<span class="mu sm"> ${cur===null?'':u}</span></div>${VC.tile(k,GCOL[grp],clo,cn)}<div class="row sp mu sm vt-foot"><span>${cur===null?'no data in range':lbl+' avg'}</span><span>latest ${f(last[k])}</span></div></button>`};
  let grp='';for(const m of list){if(m[5]!==grp){if(grp)h+='</div>';grp=m[5];h+=`<h2>${grp}</h2><div class="grid2">`}h+=tile(m)}if(grp)h+='</div>';
  if(!list.length)h+='<div class="card mu sm">No Health data yet. See HEALTH_SYNC.md for how the file is produced.</div>';

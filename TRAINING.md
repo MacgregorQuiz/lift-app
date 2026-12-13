@@ -117,9 +117,11 @@ Each workout entry now keeps its own notes, equipment, weight basis (such as per
 
 History, progression charts, and personal records compare matching exercise names, equipment, weight bases, and setups. Give each machine or cable station a consistent identifier. Confirm equipment suggested by a note before using a target; changing a setup never converts recorded weights between machines, dumbbells, or barbells.
 
-Open **Train → Progress** for on-device training insights. Load increases require matching recent history, a completed recorded set prescription, target reps, at least two recorded reps in reserve, and current recovery support. The configured increase cannot exceed 10%. Partial sessions, mixed loads, missing effort data, concerning notes, or unidentified machines hold back increases. Legacy sessions without a recorded set prescription remain available, but cannot justify an automatic weight increase.
+Open **Train → Progress** for on-device training insights. Matching workout history drives progression. A recent easier-day recommendation holds progression. A positive wearable signal cannot earn an increase by itself.
 
-Recovery guidance uses today's sleep, HRV, and resting heart rate, with a fresh, non-future Health sync timestamp. HRV and resting heart rate each need at least seven distinct prior readings within 30 days to establish a personal baseline. Missing or stale data is labeled unknown. Wearable signals provide training context; they do not establish that heavier exercise is safe.
+Recovery guidance checks a non-future feed timestamp within 30 hours. It uses today’s readings, or yesterday’s with a label if today has no row. Resting heart rate and HRV each need seven distinct prior readings in 30 days. If standard HRV is absent, Zepp sleep HRV can use its own seven-night baseline. Its wake-day timestamp must also fall within the 30-hour window. A short night or an adverse reading can still trigger an easier day with incomplete data.
+
+Zepp context shows today’s stress so far alongside the average of at least seven prior daily readings when available, BioCharge with its reading time, and weekly load with Zepp’s reported range when available. Missing or stale readings are labelled unavailable. These details help interpret the recommendation and leave the exercise progression rules unchanged.
 
 ## Health storage and optional sharing
 

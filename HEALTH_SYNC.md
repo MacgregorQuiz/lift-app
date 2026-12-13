@@ -91,7 +91,15 @@ Add any of these to the exporter and they appear automatically, no app change ne
 | `daylightMin` | Time in Daylight | min |
 | `dietaryKcal` / `dietaryProteinG` / `waterOz` | Dietary Energy / Protein / Water | kcal / g / oz |
 
-A numeric field with any other name is shown too, under "Other", labelled from its key.
+Other numeric fields with alphanumeric names appear under **Other**. Use names starting with a letter and at most 40 characters.
+
+### Zepp readings
+
+The private feed can also include Zepp daily summaries. **Health → Vitals → Zepp** groups the available measurements with their units. The large tile number is the average for the selected range. The footer shows the latest value. Daily RMSSD and SDNN, Zepp sleep HRV, and the existing HRV series each retain a separate history.
+
+For a day without a standard `hrv` reading, the Overview and training guidance can use `zeppSleepHrvMs` with a matching wake-day `zeppReadinessAt` timestamp. The baseline requires seven prior nights from that same field in the preceding 30 days. The Sleep chart and Vitals summary use one HRV series at a time, selected by the most recent reading. All-day averages do not stand in for sleep HRV.
+
+Training context can include `zeppStressAvg`, `zeppBioCharge` and `zeppWeeklyLoad`. Their source times are `zeppStressAt`, `zeppChargeAt` and `zeppSportAt`. Each must belong to today and cannot be in the future. A new step count cannot refresh a missing source reading. Other measurements, including Zepp calories and readiness, stay separate from active energy and Lift’s readiness score.
 
 Any field can be left out or set to `null`. A v3 file still works unchanged.
 
@@ -103,7 +111,7 @@ The example values above only illustrate the format. They aren't real data.
   - **Recovery** = HRV vs your 30-day baseline (50%), resting HR vs baseline (20%), sleep (30%). A normal day lands near 60. Green ≥ 67, yellow 34–66, red < 34. Needs at least two of HRV, resting HR and sleep for the day (HRV/RHR with 5+ baseline readings); a day with only one of them is left unscored.
   - **Strain** = lifting sets, logged activities, active energy and steps, 0–100 (a score, not a percentage). Target range follows recovery: green 50–80, yellow 30–55, red under 30.
   - **Sleep debt** = shortfall against the sleep goal over the last 7 tracked nights; nights above the goal pay it back.
-- Training readiness is separate from the overview score: it requires current-day sleep, HRV, and resting-heart-rate readings, a fresh non-future export timestamp, and at least seven prior HRV and resting-heart-rate readings for personal baselines. Missing or stale context does not justify a load increase. See [TRAINING.md](TRAINING.md).
+- Training guidance uses fresh sleep, HRV and resting heart rate, with seven prior HRV and resting heart rate readings each. Yesterday is labelled when used as a fallback for an absent day. Missing data can leave readiness unknown. The training history rules are described in [TRAINING.md](TRAINING.md).
 - Habits: sleep goal, step goal and bedtime tick themselves from this file. "What moves your recovery" compares next-morning recovery on days a habit was done vs missed.
 - Body chart: Health weights fill in days you didn't log by hand. Composition cards and the lean-vs-fat chart use the Renpho fields.
 - Sleep tab: stages, duration vs goal, bedtime vs target, 7/30-day chart, consistency, 7-day sleep debt, HRV and resting-HR trends with a ±1 SD band.

@@ -75,6 +75,55 @@ const TrainingCoach = (() => {
     if (kind === existing.equipment) return null;
     return {equipment:kind, basis:defaultBasis[kind], reason:`Your note mentions ${equipmentOptions.find(([key]) => key === kind)[1].toLowerCase()}. Confirm the equipment before comparing weights.`};
   }
+  function measuredOn(row, field, now) {
+    const stamp = row[field], time = Date.parse(stamp);
+    return typeof stamp === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(stamp) &&
+      Number.isFinite(time) && time <= now && dateKey(time) === row.date;
+  }
+  function isZeppSleepHrv(row, now=Date.now()) {
+    return Number.isFinite(row.zeppSleepHrvMs) && row.zeppSleepHrvMs>0 &&
+      row.zeppSleepHrvMs!==255 && measuredOn(row,'zeppReadinessAt',now);
+  }
+  // Keep overnight measurements separate from both Apple HRV and daytime averages.
+  // The caller supplies distinct prior dates in the relevant 30-day window.
+  function hrvSignal(row, prior, now, minimum=7) {
+    const primary = number(row.hrv) > 0;
+    const key = primary ? 'hrv' : 'zeppSleepHrvMs';
+    const usable = d => primary ? number(d.hrv)>0 : isZeppSleepHrv(d,now);
+    if (!usable(row)) return null;
+    const values = prior.filter(usable).map(d=>number(d[key]));
+    const n = values.length, mu = n >= (primary ? minimum : 7) ? values.reduce((a,b)=>a+b,0)/n : null;
+    const sd = mu === null ? null : Math.sqrt(values.reduce((sum,v)=>sum+(v-mu)**2,0)/n) || 1;
+    return {key,label:primary?'HRV':'Zepp sleep HRV',value:number(row[key]),mu,sd,n};
+  }
+  function zeppContext(row, prior, now) {
+    const details = [], missing = [];
+    function current(key, stamp, label, max=100) {
+      const v = row[key];
+      if (Number.isFinite(v) && v>=0 && v<=max && measuredOn(row,stamp,now)) return v;
+      if (v!=null || prior.some(d=>d[key]!=null)) missing.push(label);
+      return null;
+    }
+    const stress = current('zeppStressAvg','zeppStressAt','stress');
+    const charge = current('zeppBioCharge','zeppChargeAt','BioCharge');
+    const load = current('zeppWeeklyLoad','zeppSportAt','weekly load',Infinity);
+    if (stress!==null) {
+      const values = prior.filter(d=>measuredOn(d,'zeppStressAt',now)).map(d=>d.zeppStressAvg)
+        .filter(v=>Number.isFinite(v) && v>=0 && v<=100);
+      const usual = values.length>=7 ? ' (recent daily average '+Math.round(values.reduce((a,b)=>a+b,0)/values.length)+')' : '';
+      details.push('Stress so far '+round(stress)+'/100'+usual+'.');
+    }
+    if (charge!==null) details.push('BioCharge '+round(charge)+'/100 at '+
+      new Date(row.zeppChargeAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+'.');
+    if (load!==null) {
+      const lo = row.zeppLoadOptimalMin, hi = row.zeppLoadOptimalMax;
+      const range = Number.isFinite(lo) && lo>=0 && Number.isFinite(hi) && hi>=lo
+        ? ' (Zepp range '+round(lo)+'–'+round(hi)+')' : '';
+      details.push('Weekly load '+round(load)+range+'.');
+    }
+    if (missing.length) details.push('Unavailable for today · '+missing.join(', ')+'.');
+    return details.length ? ['Zepp · '+details.join(' ')] : [];
+  }
   function readiness({days = [], updated, sleepGoal = 8, today, now = Date.now(), sessions = []} = {}) {
     const current = Number(now), day = today || dateKey(current);
     const result = (level, reasons, asOf = null) => ({level, label:{ready:'Progress may fit today',steady:'Keep your usual effort',easy:'Keep today easier',unknown:'Not enough current data'}[level], reasons, asOf});
@@ -87,7 +136,7 @@ const TrainingCoach = (() => {
     if (!latest) { latest = [...days].reverse().find(d => d && d.date === prevDay); if (latest) lagNote = `Using ${prevDay} readings, the newest your exporter has sent.`; }
     if (!latest) return result('unknown',[`No health readings for ${day} or the day before.`]);
     const ref = latest.date;
-    const sleep = number(latest.sleepHours), hrv = number(latest.hrv), rhr = number(latest.restingHR);
+    const sleep = number(latest.sleepHours), rhr = number(latest.restingHR);
     const reasons = lagNote ? [lagNote] : [], flags = [];
     const goal = Number.isFinite(Number(sleepGoal)) && Number(sleepGoal)>0 ? Number(sleepGoal) : 8;
     const prior = [...new Map(days.filter(d => d && d.date < ref && d.date >= dateKey(current-30*86400000)).map(d=>[d.date,d])).values()];
@@ -95,20 +144,25 @@ const TrainingCoach = (() => {
       const values = prior.map(d=>number(d[field])).filter(n=>n!==null&&n>0);
       return values.length>=7 ? values.reduce((a,b)=>a+b,0)/values.length : null;
     }
-    const hBase=baseline('hrv'), rBase=baseline('restingHR');
+    const staleNight = !(number(latest.hrv)>0) && current-Date.parse(latest.zeppReadinessAt)>30*3600000;
+    const signal = staleNight ? null : hrvSignal(latest,prior,current);
+    const hrv = signal?.value ?? null, hBase = signal?.mu ?? null, rBase=baseline('restingHR');
     if (sleep !== null && sleep >= 0 && sleep <= 24) {
       reasons.push(`Sleep: ${round(sleep)} h against your ${round(goal)} h goal.`);
       if (sleep < Math.max(6,goal-1.5)) flags.push('Sleep was below your usual need.');
     } else reasons.push('Today’s sleep duration is missing.');
     if (hrv !== null && hrv > 0 && hBase !== null) {
-      reasons.push(`HRV: ${round(hrv)} ms; recent baseline ${round(hBase)} ms.`);
+      reasons.push(`${signal.label} ${round(hrv)} ms, recent baseline ${round(hBase)} ms.`);
       if (hrv < hBase*.85) flags.push('HRV is below your recent baseline.');
-    } else reasons.push('HRV needs today’s reading and at least 7 prior readings.');
+    } else if (signal?.key==='zeppSleepHrvMs') {
+      reasons.push(`Zepp sleep HRV ${round(hrv)} ms. Baseline needs 7 prior nights (${signal.n} available).`);
+    } else reasons.push('HRV needs today’s reading and at least 7 prior readings from the same source.');
     if (rhr !== null && rhr > 0 && rBase !== null) {
       reasons.push(`Resting heart rate: ${round(rhr)} bpm; recent baseline ${round(rBase)} bpm.`);
       if (rhr > rBase+5 || rhr > rBase*1.1) flags.push('Resting heart rate is above your recent baseline.');
     } else reasons.push('Resting heart rate needs today’s reading and at least 7 prior readings.');
     if (sessions.some(s=>dateKey(s.date)===day&&(s.entries||[]).some(e=>(e.sets||[]).some(x=>x.done)))) flags.push('You already logged a lifting workout today.');
+    if (ref===day) reasons.push(...zeppContext(latest,prior,current));
     if (flags.length) return result('easy',flags.concat(reasons),ref);
     const complete = sleep !== null && sleep>=0 && sleep<=24 && hrv!==null && hrv>0 && rhr!==null && rhr>0 && hBase!==null && rBase!==null;
     if (!complete) return result('unknown',reasons,ref);
@@ -164,6 +218,6 @@ const TrainingCoach = (() => {
     const why=`Last time: ${weight} lb for all ${previous.length} sets at ${max}+ reps${unlogged?'':', with at least 2 reps in reserve'}. Try ${next} lb${big?', a big jump for this lift, so expect reps near the bottom of the range':''}.`;
     return make(Array.from({length:count},()=>({w:next,r:min})),tip(why+(unlogged?' Reps in reserve weren’t logged, so check the first set feels right.':'')+(health&&health.level==='ready'&&recent?' Recovery supports it.':'')),'increase',true);
   }
-  return {equipmentOptions,bases,equipment,key,matchingHistory,suggestion,readiness,recommend};
+  return {equipmentOptions,bases,equipment,key,matchingHistory,suggestion,isZeppSleepHrv,hrvSignal,readiness,recommend};
 })();
 if(typeof module!=='undefined')module.exports=TrainingCoach;

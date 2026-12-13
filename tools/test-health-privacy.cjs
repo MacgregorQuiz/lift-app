@@ -23,3 +23,13 @@ test('archive bounds growth and filters invalid dates, future dates and unsuppor
  const result=c.mergeHealthArchive({updated:null,days:[]},{updated:new Date().toISOString(),days});
  assert.equal(result.days.length,365);assert.equal(result.days.at(-1).date,c.ymd());assert.equal(result.days.at(-1).extra,undefined);
 });
+test('only named Zepp source stamps survive the archive next to numeric readings',()=>{
+ const c=app(),stamp=new Date(Date.now()-60000).toISOString();
+ const day={date:c.ymd(),zeppStressAvg:24,zeppStressAt:stamp,zeppReadinessAt:stamp,zeppChargeAt:stamp,zeppSportAt:stamp,
+  zeppRmssdAt:stamp,zeppSdnnAt:stamp,zeppOtherAt:stamp,zeppDeviceId:'hidden'};
+ const raw={...day,'bad" onclick="alert(1)':1,zeppInvalid:'<script>'};
+ const result=plain(c.mergeHealthArchive({updated:null,days:[]},{updated:stamp,days:[raw]})).days[0];
+ const {zeppOtherAt,zeppDeviceId,...expected}=day;
+ assert.deepEqual(result,expected);
+ assert.equal(c.mergeHealthArchive({updated:null,days:[]},{updated:stamp,days:[{...day,zeppStressAt:'<img onerror=alert(1)>'}]}).days[0].zeppStressAt,undefined);
+});

@@ -5,12 +5,23 @@ function equipmentLabel(e){const x=TrainingCoach.equipment(e);return [EQUIPMENT_
 function exerciseVariants(){const m=new Map();for(const e of [...S.days.flatMap(d=>d.exercises),...S.sessions.flatMap(w=>w.entries)])m.set(TrainingCoach.key(e),e);return [...m.values()]}
 function trainingReadiness(){return TrainingCoach.readiness({days:H.days,updated:H.updated,sleepGoal:S.goals.sleep,today:ymd(),now:Date.now(),sessions:S.sessions})}
 function healthSnapshot(){const r=trainingReadiness();return {recordedAt:Date.now(),sourceUpdated:H.updated,reading:H.days.find(d=>d.date===ymd())||null,readiness:r}}
+const zeppTimeFields=new Set(['zeppReadinessAt','zeppRmssdAt','zeppSdnnAt','zeppChargeAt','zeppStressAt','zeppSportAt']);
+const healthMetricKey=k=>/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k);
 function mergeHealthArchive(old,incoming){
  const valid=d=>d&&/^\d{4}-\d\d-\d\d$/.test(d.date)&&!isNaN(Date.parse(d.date))&&new Date(d.date+'T00:00:00Z').toISOString().slice(0,10)===d.date&&d.date<=ymd();
  const oldTime=Date.parse(old.updated),newTime=Date.parse(incoming.updated),future=newTime>Date.now()+300000;
  if(future||!Number.isFinite(newTime))return old;
  const m=new Map((old.days||[]).filter(valid).map(d=>[d.date,d]));
- for(const d of incoming.days.filter(valid)){if(m.has(d.date)&&Number.isFinite(oldTime)&&newTime<oldTime)continue;const clean={date:d.date};for(const[k,v]of Object.entries(d))if((typeof v==='number'&&Number.isFinite(v))||(['bedtime','wakeTime'].includes(k)&&typeof v==='string'))clean[k]=v;m.set(d.date,{...m.get(d.date),...clean})}
+ for(const d of incoming.days.filter(valid)){
+  if(m.has(d.date)&&Number.isFinite(oldTime)&&newTime<oldTime)continue;
+  const clean={date:d.date};
+  for(const [k,v] of Object.entries(d)){
+   if(zeppTimeFields.has(k)){
+    if(typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(v)&&Number.isFinite(Date.parse(v)))clean[k]=v;
+   }else if((Number.isFinite(v)&&healthMetricKey(k))||(['bedtime','wakeTime'].includes(k)&&typeof v==='string'))clean[k]=v;
+  }
+  m.set(d.date,{...m.get(d.date),...clean});
+ }
  return{updated:Number.isFinite(oldTime)&&oldTime>newTime?old.updated:incoming.updated,days:[...m.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-365)};
 }
 function sanitizedCloudState(){const copy=JSON.parse(JSON.stringify(S));copy.cloudHealthIncluded=S.settings.syncHealth===true;delete copy.settings.syncHealth;if(!copy.cloudHealthIncluded){delete copy.healthArchive;for(const w of [...copy.sessions,...(copy.active?[copy.active]:[])])delete w.healthContext}return copy}

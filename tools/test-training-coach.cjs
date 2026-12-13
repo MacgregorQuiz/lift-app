@@ -67,6 +67,57 @@ test('reduced sleep, adverse vitals and lifting already today suppress ready sta
  assert.equal(C.readiness({...health(),sessions:[{...past(),date:now-3600000}]}).level,'easy');
  const h=health();h.days.at(-1).sleepHours=7;assert.equal(C.readiness(h).level,'steady');
 });
+const zeppDays=()=>health().days.map(({hrv,...day})=>({
+ ...day,zeppSleepHrvMs:45,zeppReadinessAt:new Date(day.date+'T10:00:00').toISOString(),
+ zeppStressAvg:32,zeppStressAt:new Date(day.date+'T11:00:00').toISOString()
+}));
+test('Zepp sleep HRV needs seven distinct comparable nights, with no cross-source mixing',()=>{
+ const days=zeppDays(),latest=days.at(-1),run=()=>C.readiness({...health(),days});
+ assert.equal(run().level,'ready');
+ assert.match(run().reasons.join(' '),/Zepp sleep HRV.*45 ms/);
+ latest.zeppSleepHrvMs=30;
+ assert.equal(run().level,'easy');
+ const first=days[0];
+ delete first.zeppSleepHrvMs;
+ Object.assign(first,{hrv:45,zeppHrvRmssdMs:45,zeppHrvSdnnMs:45});
+ assert.equal(run().level,'unknown');
+ assert.equal(C.readiness({...health(),days:[...days,days[1]]}).level,'unknown');
+ first.zeppSleepHrvMs=45;
+ latest.zeppReadinessAt=new Date(now+1000).toISOString();
+ assert.equal(run().level,'unknown');
+ delete latest.zeppReadinessAt;
+ assert.equal(run().level,'unknown');
+ const older=zeppDays().slice(0,-1);
+ older.unshift({...older[0],date:'2026-11-13',zeppReadinessAt:new Date(2026,10,13,9).toISOString()});
+ older.at(-1).zeppReadinessAt=new Date(2026,10,20,1).toISOString();
+ assert.equal(C.readiness({...health(),days:older}).level,'unknown','a newer unrelated export cannot refresh old Zepp HRV');
+ for(const day of days) Object.assign(day,{hrv:60,zeppReadinessAt:day.zeppStressAt});
+ assert.equal(run().level,'ready','existing HRV remains primary');
+ for(const day of days) {delete day.hrv;delete day.zeppSleepHrvMs;Object.assign(day,{zeppHrvRmssdMs:45,zeppHrvSdnnMs:45});}
+ assert.equal(run().level,'unknown','all-day HRV is not a sleep measurement');
+});
+test('Zepp context compares personal readings and the vendor load range without changing progression',()=>{
+ const days=zeppDays(),latest=days.at(-1),run=()=>C.readiness({...health(),days});
+ const stamp=latest.zeppStressAt;
+ Object.assign(latest,{zeppStressAvg:50,zeppBioCharge:0,zeppChargeAt:stamp,
+  zeppWeeklyLoad:320,zeppLoadOptimalMin:100,zeppLoadOptimalMax:250,zeppSportAt:stamp});
+ const r=run(),message=r.reasons.join(' ');
+ assert.equal(r.level,'ready');
+ assert.match(message,/Stress.*50\/100.*32/i);
+ assert.match(message,/BioCharge 0\/100/);
+ assert.match(message,/Weekly load 320.*100.*250/i);
+ latest.sleepHours=4;
+ latest.zeppBioCharge=99;
+ assert.equal(run().level,'easy');
+ assert.equal(rec({health:run()}).status,'hold');
+ latest.zeppChargeAt=days[0].zeppStressAt;
+ latest.zeppSportAt=new Date(now+86400000).toISOString();
+ delete latest.zeppStressAt;
+ const stale=run().reasons.join(' ');
+ assert.doesNotMatch(stale,/99\/100|320|50\/100/);
+ assert.match(stale,/not current|unavailable/i);
+ assert.doesNotMatch(C.readiness({...health(),days,updated:now-31*3600000}).reasons.join(' '),/BioCharge/);
+});
 test('double progression: weight goes up once every planned set reaches the top of the range',()=>{
  const recommendation=rec();assert.equal(recommendation.up,true);assert.deepEqual(recommendation.sets,[{w:52.5,r:6},{w:52.5,r:6},{w:52.5,r:6}]);
  // health only holds progress on an easier day (today or yesterday's reading, since exports arrive a day late)

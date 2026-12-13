@@ -4,12 +4,12 @@
 const VC=(()=>{
  const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
  const sd=a=>{const m=mean(a);return a.length>1?Math.sqrt(mean(a.map(x=>(x-m)**2))):0};
- const val=(key,d)=>{const x=H.days.find(q=>q.date===d);return x&&num(x[key])!==null?x[key]:null};
+ const val=(key,d)=>{const x=H.days.find(q=>q.date===d);return x&&metricValue(x,key)!==null?x[key]:null};
  // daily values, or weekly averages for long ranges
  function series(key,lo,n){const days=[...Array(n)].map((_,i)=>addDays(lo,i));if(n<=90)return days.map(d=>({d,v:val(key,d)}));
   const out=[];for(let i=0;i<n;i+=7){const w=days.slice(i,i+7),vs=w.map(d=>val(key,d)).filter(v=>v!==null);out.push({d:w[0],v:vs.length?mean(vs):null})}return out}
  // your normal: mean ± 1 SD over the 90 days before today
- function normal(key){const lo=addDays(ymd(),-90),v=H.days.filter(x=>x.date>=lo&&num(x[key])!==null).map(x=>x[key]);return v.length>=7?{m:mean(v),lo:mean(v)-sd(v),hi:mean(v)+sd(v)}:null}
+ function normal(key){const lo=addDays(ymd(),-90),v=H.days.filter(x=>x.date>=lo&&metricValue(x,key)!==null).map(x=>x[key]);return v.length>=7?{m:mean(v),lo:mean(v)-sd(v),hi:mean(v)+sd(v)}:null}
  const pathOf=(pts,X,Y)=>{let p='',on=false;pts.forEach((q,i)=>{if(q.v===null)return;p+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(q.v).toFixed(1);on=true});return p};
  const TD={}; // per-tile chart data for hover/touch
  const uid=()=>'g'+Math.random().toString(36).slice(2,8);
@@ -29,7 +29,7 @@ const VC=(()=>{
  function detail(m,n){const[key,label,unit,dp,dir,grp]=m,col=GCOL[grp]||'var(--ac)',t=ymd();n=n||vRange;
   const first=H.days.length?H.days[0].date:t;let lo=addDays(t,-n+1);const plo=addDays(lo,-n);
   const cur=series(key,lo,n),prev=series(key,plo,n),f=v=>v===null?'—':(dp?r1(v):fmtN(v)),vs=cur.filter(p=>p.v!==null).map(p=>p.v),pvs=prev.filter(p=>p.v!==null).map(p=>p.v);
-  const daily=[...Array(n)].map((_,i)=>val(key,addDays(lo,i))).filter(v=>v!==null),last=[...H.days].reverse().find(x=>num(x[key])!==null);
+  const daily=[...Array(n)].map((_,i)=>val(key,addDays(lo,i))).filter(v=>v!==null),last=[...H.days].reverse().find(x=>metricValue(x,key)!==null);
   const nm=normal(key),avgC=mean(daily),avgP=mean([...Array(n)].map((_,i)=>val(key,addDays(plo,i))).filter(v=>v!==null));
   // chart geometry
   const W=340,Hh=190,L=34,R=8,T=14,B=22,all=vs.concat(pvs,nm?[nm.lo,nm.hi]:[]);let a=all.length?Math.min(...all):0,b=all.length?Math.max(...all):1;if(a===b){a-=1;b+=1}const pad=(b-a)*.1;a-=pad;b+=pad;
