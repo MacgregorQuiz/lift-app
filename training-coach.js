@@ -50,13 +50,18 @@ const TrainingCoach = (() => {
   function matchingHistory(sessions = [], entry, beforeId) {
     const identity = key(entry), out = [];
     // When editing history, exclude the session being edited and anything later.
-    const before = sessions.find(s => s.id === beforeId);
+    const before = beforeId!=null && sessions.find(s => s.id === beforeId);
     const cutoff = before ? Number(before.date) : Infinity;
     for (const session of sessions) {
-      if (session.id === beforeId || !Number.isFinite(Number(session.date)) || Number(session.date) > cutoff) continue;
+      if ((beforeId!=null && session.id === beforeId) || !Number.isFinite(Number(session.date)) || Number(session.date) > cutoff) continue;
       for (const past of session.entries || []) {
         if (key(past) !== identity || suggestion(past.notes || past.note, past)) continue;
-        const sets = (past.sets || []).filter(set => set.done && number(set.r) > 0 && number(set.w) !== null && number(set.w) >= 0);
+        // A blank added-weight field on a bodyweight exercise means no added
+        // load. Never fill in a missing weight for machines or free weights.
+        const bodyweight = equipment(past).basis==='bodyweight' && !isAssistance(past);
+        const sets = (past.sets || []).filter(set => set.done && number(set.r) > 0)
+          .map(set=>bodyweight&&(set.w===''||set.w==null)?{...set,w:0}:set)
+          .filter(set=>number(set.w)!==null && number(set.w)>=0);
         if (sets.length) out.push({date:Number(session.date), sid:session.id, sets:clone(sets), notes:String(past.notes || past.note || ''), plannedSetCount:number(past.plannedSetCount), ...equipment(past)});
       }
     }
@@ -124,21 +129,45 @@ const TrainingCoach = (() => {
     if (missing.length) details.push('Unavailable for today · '+missing.join(', ')+'.');
     return details.length ? ['Zepp · '+details.join(' ')] : [];
   }
-  function readiness({days = [], updated, sleepGoal = 8, today, now = Date.now(), sessions = []} = {}) {
+  function logged(session) {
+    return (session.entries||[]).some(e=>(e.sets||[]).some(s=>s.done!==false && number(s.r)>0));
+  }
+  function liftTime(session) {
+    return Number(session.end || session.date);
+  }
+  function previousDay(day) {
+    const d = new Date(day+'T12:00:00');
+    d.setDate(d.getDate()-1);
+    return dateKey(d);
+  }
+  function readiness({days = [], updated, sleepGoal = 8, today, now = Date.now(), sessions = [], manualSleep} = {}) {
     const current = Number(now), day = today || dateKey(current);
     const result = (level, reasons, asOf = null) => ({level, label:{ready:'Progress may fit today',steady:'Keep your usual effort',easy:'Keep today easier',unknown:'Not enough current data'}[level], reasons, asOf});
     const stamp = typeof updated === 'number' ? updated : Date.parse(updated);
-    if (!Number.isFinite(current) || !day || !Number.isFinite(stamp) || stamp > current || current-stamp > 30*3600000) return result('unknown',['Health data is missing, stale, or future-dated. No extra load is suggested from it.']);
+    const lifted = sessions.some(s=>liftTime(s)<=current && dateKey(liftTime(s))===day && logged(s));
+    const goal = Number.isFinite(Number(sleepGoal)) && Number(sleepGoal)>0 ? Number(sleepGoal) : 8;
+    const manual = number(manualSleep)!==null && manualSleep>=0 && manualSleep<=24;
+    const flags = [];
+    const liftingFlags = lifted ? ['You already logged a lifting workout today.'] : [];
+    const easy = (reasons,ref) => ({
+      ...result('easy',liftingFlags.concat(flags,reasons),ref),
+      trimAccessories:flags.length>0
+    });
+    const unavailable = reason => {
+      if (manual && manualSleep<Math.max(6,goal-1.5)) flags.push('Your logged sleep was below your usual need.');
+      return lifted||flags.length ? easy([reason],day) : result('unknown',[reason]);
+    };
+    if (!Number.isFinite(current) || !day || !Number.isFinite(stamp) || stamp > current || current-stamp > 30*3600000) return unavailable('Health data is missing, stale, or future-dated. No extra load is suggested from it.');
     // Exporters often send a day late. Yesterday's readings still describe last night's recovery
     // well enough to guide today, so fall back to them (labelled), never further.
-    const prevDay = dateKey(Date.parse(day+'T12:00:00Z')-86400000);
+    const prevDay = previousDay(day);
     let latest = [...days].reverse().find(d => d && d.date === day), lagNote = null;
     if (!latest) { latest = [...days].reverse().find(d => d && d.date === prevDay); if (latest) lagNote = `Using ${prevDay} readings, the newest your exporter has sent.`; }
-    if (!latest) return result('unknown',[`No health readings for ${day} or the day before.`]);
+    if (!latest) return unavailable(`No health readings for ${day} or the day before.`);
     const ref = latest.date;
-    const sleep = number(latest.sleepHours), rhr = number(latest.restingHR);
-    const reasons = lagNote ? [lagNote] : [], flags = [];
-    const goal = Number.isFinite(Number(sleepGoal)) && Number(sleepGoal)>0 ? Number(sleepGoal) : 8;
+    const sleep = manual ? Number(manualSleep) : number(latest.sleepHours), rhr = number(latest.restingHR);
+    const reasons = lagNote ? [lagNote] : [];
+    if (manual) reasons.push('Using sleep you entered today.');
     const prior = [...new Map(days.filter(d => d && d.date < ref && d.date >= dateKey(current-30*86400000)).map(d=>[d.date,d])).values()];
     function baseline(field) {
       const values = prior.map(d=>number(d[field])).filter(n=>n!==null&&n>0);
@@ -161,9 +190,8 @@ const TrainingCoach = (() => {
       reasons.push(`Resting heart rate: ${round(rhr)} bpm; recent baseline ${round(rBase)} bpm.`);
       if (rhr > rBase+5 || rhr > rBase*1.1) flags.push('Resting heart rate is above your recent baseline.');
     } else reasons.push('Resting heart rate needs today’s reading and at least 7 prior readings.');
-    if (sessions.some(s=>dateKey(s.date)===day&&(s.entries||[]).some(e=>(e.sets||[]).some(x=>x.done)))) flags.push('You already logged a lifting workout today.');
     if (ref===day) reasons.push(...zeppContext(latest,prior,current));
-    if (flags.length) return result('easy',flags.concat(reasons),ref);
+    if (lifted||flags.length) return easy(reasons,ref);
     const complete = sleep !== null && sleep>=0 && sleep<=24 && hrv!==null && hrv>0 && rhr!==null && rhr>0 && hBase!==null && rBase!==null;
     if (!complete) return result('unknown',reasons,ref);
     const ready = sleep>=goal-.5 && hrv>=hBase*.95 && rhr<=rBase+3;
@@ -183,7 +211,7 @@ const TrainingCoach = (() => {
     const previous=last.sets;
     const sets=Array.from({length:count},(_,i)=>{
       const set=previous[i]||previous[previous.length-1];
-      return {w:Number(set.w),r:Math.max(min,Math.min(max,Math.floor(Number(set.r))))};
+      return {w:Number(set.w),r:Math.min(max,Math.floor(Number(set.r)))};
     });
     if(noteCaution(entry.notes||entry.note)||noteCaution(last.notes)) return make(sets,'A workout note mentions pain, difficulty, or a failed set. Do not increase automatically; check the note and how you feel.','caution');
     if(entry.autoLoadProgression===false||isAssistance(entry)||isAssistance({notes:last.notes}))return make(sets,'Adjust this exercise manually. More assistance makes the movement easier; no automatic weight increase is suggested.','manual');
@@ -197,27 +225,60 @@ const TrainingCoach = (() => {
     const tip=s=>tips.length?s+' '+tips.join(' '):s;
     const age=Number(now)-Number(last.date);
     if(!Number.isFinite(age)||age<0||age>28*86400000)return make(sets,'This matching workout is over four weeks old or has an invalid date. Re-establish a comfortable baseline first.','history-stale');
-    const recent=health&&health.asOf&&(health.asOf===dateKey(now)||health.asOf===dateKey(Number(now)-86400000));
+    const recent=health&&health.asOf&&(health.asOf===dateKey(now)||health.asOf===previousDay(dateKey(now)));
     if(recent&&health.level==='easy')return make(sets,'Recovery signals suggest an easier day. Repeat last time’s weights and reps, or go a little lighter.','hold');
     const planned=number(last.plannedSetCount)>0?number(last.plannedSetCount):previous.length;
     if(previous.length<planned)return make(sets,'Last time had fewer completed sets than planned. Complete all the sets at this weight before progressing.','hold');
     const rirOf=s=>number(s.rir);
-    if(previous.some(s=>rirOf(s)===0))return make(sets,'A set went to failure last time. Repeat the same weight and reps, leaving one or two reps in reserve.','hold');
+    if(previous.some(s=>Number(s.r)<min))return make(sets,'Below the rep range last time. Try a lighter load if needed to reach the range with clean reps left.','hold');
+    if(previous.some(s=>rirOf(s)===0))return make(sets,'You reached failure last time. Keep the load or reduce it and stop with a couple of clean reps left.','hold');
+    const weights=new Set(previous.map(s=>Number(s.w)));
+    if(weights.size!==1)return make(sets,'Repeat your set-by-set loads. Check that each set uses the intended weight.','hold');
     if(previous.some(s=>Number(s.r)<max)){
       // one more rep on each set below the top, except sets that were already at 1 rep in reserve
       const next=sets.map((s,i)=>{const p=previous[i]||previous[previous.length-1];const add=rirOf(p)===1?0:1;return{...s,r:Math.min(max,Math.max(min,Number(p.r)+add))}});
-      return make(next,tip('Same weight, one more rep on each set, stopping with about two reps in reserve.'),'reps');
+      const gains=next.flatMap((s,i)=>s.r>sets[i].r?[i+1]:[]);
+      if(!gains.length)return make(sets,tip('Repeat these reps. Build a little more reserve before pushing higher.'),'hold');
+      return make(next,tip(`Same weight. Try one more rep on set${gains.length>1?'s':''} ${gains.join(', ')} if you can leave about two clean reps in reserve.`),'reps');
     }
-    const weights=new Set(previous.map(s=>Number(s.w)));
-    if(weights.size!==1)return make(sets,'Last time used different weights across sets. Keep those set-by-set loads; no blanket increase is suggested.','hold');
     const weight=Number(previous[0].w),increment=number(entry.inc);
-    if(eq.equipment==='bodyweight'||!(weight>0))return make(sets,'Top of the range without external load: add reps, slow the lowering, or use a harder variation.','hold');
+    if(eq.equipment==='bodyweight'||eq.basis==='bodyweight'||!(weight>0))return make(sets,'Top of the range without external load: add reps, slow the lowering, or use a harder variation.','hold');
     if(increment===null||increment<=0)return make(sets,'Set a weight increment (Edit) to get a weight increase suggestion.','hold');
     if(previous.some(s=>rirOf(s)===1))return make(sets,'Top of the range, but at about one rep in reserve. Repeat this weight once more before adding load.','hold');
+    if(entry.recovering)return make(sets,'Recent direct work is still high. Keep the same load today and reassess next time.','hold');
     const next=round(weight+increment),unlogged=previous.some(s=>rirOf(s)===null),big=increment>weight*.15;
     const why=`Last time: ${weight} lb for all ${previous.length} sets at ${max}+ reps${unlogged?'':', with at least 2 reps in reserve'}. Try ${next} lb${big?', a big jump for this lift, so expect reps near the bottom of the range':''}.`;
     return make(Array.from({length:count},()=>({w:next,r:min})),tip(why+(unlogged?' Reps in reserve weren’t logged, so check the first set feels right.':'')+(health&&health.level==='ready'&&recent?' Recovery supports it.':'')),'increase',true);
   }
-  return {equipmentOptions,bases,equipment,key,matchingHistory,suggestion,isZeppSleepHrv,hrvSignal,readiness,recommend};
+  // A counterweight is assistance. Epley also cannot estimate total resistance
+  // from added pounds alone on a bodyweight movement.
+  function comparableLoad(entry, history=[]) {
+    const eq=equipment(entry);
+    return entry.autoLoadProgression!==false && eq.equipment!=='bodyweight' && eq.basis!=='bodyweight' &&
+      !isAssistance(entry) && !history.some(h=>isAssistance({notes:h.notes}));
+  }
+  // Compare only complete performances on the same setup. Total reps catch
+  // progress across later sets that a best-set estimate can miss.
+  function change(entry, older, newer) {
+    if (!older || !newer || !comparableLoad(entry,[older,newer])) return null;
+    const a=older.sets, b=newer.sets;
+    if (!a.length || a.length!==b.length || a.length<older.plannedSetCount || b.length<newer.plannedSetCount) return null;
+    if (![...a,...b].every(s=>number(s.w)>0 && number(s.r)>0)) return null;
+    const total=sets=>sets.reduce((n,s)=>n+Number(s.r),0);
+    if (a.every((s,i)=>Number(s.w)===Number(b[i].w))) {
+      return {kind:'reps',delta:total(b)-total(a),before:total(a),after:total(b)};
+    }
+    const uniform=sets=>sets.every(s=>Number(s.w)===Number(sets[0].w));
+    if (!uniform(a)||!uniform(b)) return null;
+    return {kind:'load',delta:round(b[0].w-a[0].w),before:Number(a[0].w),after:Number(b[0].w)};
+  }
+  function stalled(entry, history) {
+    const recent=history.slice(-4);
+    return recent.length===4 && recent.slice(1).every((h,i)=>{
+      const diff=change(entry,recent[i],h);
+      return diff?.kind==='reps' && diff.delta<=0;
+    });
+  }
+  return {equipmentOptions,bases,equipment,key,matchingHistory,suggestion,isZeppSleepHrv,hrvSignal,readiness,recommend,logged,liftTime,comparableLoad,change,stalled};
 })();
 if(typeof module!=='undefined')module.exports=TrainingCoach;
