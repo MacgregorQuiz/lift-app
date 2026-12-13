@@ -67,17 +67,31 @@ test('reduced sleep, adverse vitals and lifting already today suppress ready sta
  assert.equal(C.readiness({...health(),sessions:[{...past(),date:now-3600000}]}).level,'easy');
  const h=health();h.days.at(-1).sleepHours=7;assert.equal(C.readiness(h).level,'steady');
 });
-test('increase requires complete reps, recorded RIR, known prescription, fresh health, and a small increment',()=>{
+test('double progression: weight goes up once every planned set reaches the top of the range',()=>{
  const recommendation=rec();assert.equal(recommendation.up,true);assert.deepEqual(recommendation.sets,[{w:52.5,r:6},{w:52.5,r:6},{w:52.5,r:6}]);
- assert.equal(rec({health:{level:'unknown',asOf:today}}).up,false);
- assert.equal(rec({health:{level:'ready',asOf:'2026-11-20'}}).up,false);
- assert.equal(rec({entry:{...entry(),inc:10}}).up,false);
- assert.equal(rec({sessions:[past({plannedSetCount:undefined})]}).up,false);
- for(const rir of ['',null,0,1]){
-  const s=past();s.entries[0].sets[1].rir=rir;assert.equal(rec({sessions:[s]}).up,false);
- }
- const s=past();s.entries[0].sets[0].r=9;assert.equal(rec({sessions:[s]}).status,'reps');
- assert.equal(rec({entry:{...entry(),equipment:'unknown'}}).up,false);
+ // health only holds progress on an easier day (today or yesterday's reading, since exports arrive a day late)
+ assert.equal(rec({health:{level:'unknown',asOf:today}}).up,true);
+ assert.equal(rec({health:{level:'steady',asOf:'2026-11-20'}}).up,true);
+ assert.equal(rec({health:{level:'easy',asOf:today}}).status,'hold');
+ assert.equal(rec({health:{level:'easy',asOf:'2026-11-20'}}).status,'hold');
+ assert.equal(rec({health:{level:'easy',asOf:'2026-11-18'}}).up,true,'an old easy reading does not hold today');
+ assert.equal(rec({health:undefined}).up,true);
+ // a big increment is still suggested, with a note
+ const big=rec({entry:{...entry(),inc:10}});assert.equal(big.up,true);assert.match(big.note,/big jump/);
+ // a missing planned-set record counts the logged sets as the plan
+ assert.equal(rec({sessions:[past({plannedSetCount:undefined})]}).up,true);
+ // reps in reserve: unlogged is allowed (with a reminder); 1 repeats the load; 0 (failure) holds everything
+ for(const rir of ['',null]){const s=past();s.entries[0].sets[1].rir=rir;const r=rec({sessions:[s]});assert.equal(r.up,true);assert.match(r.note,/weren’t logged/)}
+ {const s=past();s.entries[0].sets[1].rir=1;assert.equal(rec({sessions:[s]}).up,false)}
+ {const s=past();s.entries[0].sets[1].rir=0;assert.equal(rec({sessions:[s]}).status,'hold')}
+ // below the top: one more rep per set, except a set that was at 1 rep in reserve
+ {const s=past();s.entries[0].sets.forEach(x=>x.r=8);s.entries[0].sets[2].rir=1;const r=rec({sessions:[s]});assert.equal(r.status,'reps');assert.deepEqual(r.sets.map(x=>x.r),[9,9,8])}
+ // unknown equipment no longer blocks; it adds a reminder
+ const u=rec({entry:{...entry(),equipment:'unknown',basis:'unknown'},sessions:[past({equipment:'unknown',basis:'unknown'})]});assert.equal(u.up,true);assert.match(u.note,/equipment/);
+ // a recovery trim lowers the planned count, so a deliberately shorter session still counts as complete
+ const trimmed=past({plannedSetCount:2});trimmed.entries[0].sets.pop();assert.equal(rec({sessions:[trimmed]}).up,true);
+ // bodyweight or no increment: no weight suggestion
+ assert.equal(rec({entry:{...entry(),inc:0}}).up,false);
 });
 test('partial workouts and heterogeneous weights cannot become a blanket weight increase',()=>{
  const partial=past();partial.entries[0].sets.pop();assert.equal(rec({sessions:[partial]}).up,false);
@@ -96,10 +110,10 @@ test('history edits cannot see future sessions, and stale/future logs cannot jus
  assert.equal(rec({sessions:[{...past(),date:now+3600000}]}).up,false);
  assert.equal(rec({sessions:[{...past(),date:now-29*86400000}]}).up,false);
 });
-test('new setups start without inherited weight; unidentified machines cannot increase',()=>{
+test('new setups start without inherited weight; unnamed machines progress with a reminder',()=>{
  const r=rec({entry:{...entry(),equipment:'machine',variant:'Gym B'}});assert.equal(r.status,'new');assert.equal(r.sets[0].w,'');
  const e={...entry(),equipment:'machine',basis:'stack'};
- assert.equal(rec({entry:e,sessions:[past({equipment:'machine',basis:'stack'})]}).up,false);
+ const un=rec({entry:e,sessions:[past({equipment:'machine',basis:'stack'})]});assert.equal(un.up,true);assert.match(un.note,/Name it/);
  assert.equal(rec({entry:{...e,variant:'Gym A'},sessions:[past({equipment:'machine',basis:'stack',variant:'Gym A'})]}).up,true);
 });
 
@@ -117,10 +131,10 @@ test('a current equipment conflict blanks target weights even with past history 
   assert.equal(!!result.last,!!sessions.length);
  }
 });
-test('an unnamed machine or cable setup cannot receive rep progression',()=>{
+test('an unnamed machine or cable setup still builds reps, with a reminder to name it',()=>{
  for(const equipment of ['machine','cable']){
   const previous=past({equipment,basis:'stack'});previous.entries[0].sets.forEach(s=>s.r=8);
   const result=rec({entry:{...entry(),equipment,basis:'stack'},sessions:[previous]});
-  assert.equal(result.status,'equipment-review');assert.deepEqual(result.sets.map(s=>s.r),[8,8,8]);
+  assert.equal(result.status,'reps');assert.deepEqual(result.sets.map(s=>s.r),[9,9,9]);assert.match(result.note,/Name it/);
  }
 });

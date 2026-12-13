@@ -14,7 +14,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  r=await ev(()=>{LIFT.S.sessions=[];__log('Lower B',100);__log('Upper A',75);LIFT.S.acts=[{id:'h',date:Date.now()-20*36e5,type:'Hockey',min:75,eff:2,kcal:900}];const k=Recovery.pick();return{day:k.day.name,sw:k.switched,from:k.from&&k.from.name,why:k.why}});
  assert.equal(r.sw,true);assert.equal(r.from,'Lower A');assert.match(r.day,/Upper/);assert.match(r.why,/quads/);
  // Train screen explains the switch and links to the recovery sheet
- await ev(()=>save());await p.click('nav [data-v="home"]');assert.match(await p.textContent('.why-pick'),/Switched for recovery/);
+ await ev(()=>save());await p.click('nav [data-v="home"]');assert.match(await p.textContent('.why-pick'),/Instead of Lower A/);
  await p.click('#mrGo');await p.waitForSelector('.mr-row');assert.equal(await p.locator('.mr-row').count(),10);await p.click('#mrOk');
  // a muscle worked yesterday loses one set when the workout starts
  await ev(()=>{LIFT.S.acts=[];LIFT.S.sessions=[];__log('Upper A',20);save()});

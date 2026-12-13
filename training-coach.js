@@ -133,26 +133,36 @@ const TrainingCoach = (() => {
     });
     if(noteCaution(entry.notes||entry.note)||noteCaution(last.notes)) return make(sets,'A workout note mentions pain, difficulty, or a failed set. Do not increase automatically; check the note and how you feel.','caution');
     if(entry.autoLoadProgression===false||isAssistance(entry)||isAssistance({notes:last.notes}))return make(sets,'Adjust this exercise manually. More assistance makes the movement easier; no automatic weight increase is suggested.','manual');
+    // Double progression: add a rep per set until every planned set reaches the top of the range, then add weight
+    // and restart at the bottom. Holds only for real reasons (an easy-recovery day, an unfinished session, a set taken
+    // to failure, mixed loads, no external load). Missing RIR or unnamed equipment adds a reminder, not a block.
     const eq=equipment(entry);
-    if(eq.equipment==='unknown'||eq.basis==='unknown')return make(sets,'Confirm the equipment and weight basis before increasing from this history.','equipment-review');
-    if((eq.equipment==='machine'||eq.equipment==='cable')&&!eq.variant)return make(sets,'Name this machine or cable setup before progressing; stack weights vary between machines.','equipment-review');
+    const tips=[];
+    if(eq.equipment==='unknown'||eq.basis==='unknown')tips.push('Set this exercise’s equipment (Edit) so future loads stay comparable.');
+    else if((eq.equipment==='machine'||eq.equipment==='cable')&&!eq.variant)tips.push('Same machine as last time? Name it (Edit) if your gym has more than one.');
+    const tip=s=>tips.length?s+' '+tips.join(' '):s;
     const age=Number(now)-Number(last.date);
     if(!Number.isFinite(age)||age<0||age>28*86400000)return make(sets,'This matching workout is over four weeks old or has an invalid date. Re-establish a comfortable baseline first.','history-stale');
-    if(!health||health.level!=='ready'||health.asOf!==dateKey(now))return make(sets,health?.level==='easy'?'Recovery signals suggest an easier day. Hold or reduce load based on your warmup.':'Hold the last weight until current recovery data and performance both support a small increase.','hold');
-    if(previous.length<count)return make(sets,'Last time had fewer completed sets than today’s plan. Complete the planned sets before adding weight.','hold');
-    if(previous.some(s=>number(s.rir)===null||number(s.rir)<2))return make(sets,'Effort was high or unrecorded last time. Repeat the load and reps with about two reps in reserve before progressing.','hold');
+    const recent=health&&health.asOf&&(health.asOf===dateKey(now)||health.asOf===dateKey(Number(now)-86400000));
+    if(recent&&health.level==='easy')return make(sets,'Recovery signals suggest an easier day. Repeat last time’s weights and reps, or go a little lighter.','hold');
+    const planned=number(last.plannedSetCount)>0?number(last.plannedSetCount):previous.length;
+    if(previous.length<planned)return make(sets,'Last time had fewer completed sets than planned. Complete all the sets at this weight before progressing.','hold');
+    const rirOf=s=>number(s.rir);
+    if(previous.some(s=>rirOf(s)===0))return make(sets,'A set went to failure last time. Repeat the same weight and reps, leaving one or two reps in reserve.','hold');
     if(previous.some(s=>Number(s.r)<max)){
-      // Build reps at the same load when recovery supports progression.
-      return make(sets.map((s,i)=>({...s,r:Math.min(max,Math.max(min,Number((previous[i]||previous[previous.length-1]).r)+1))})),'Keep the last weight and aim for one more rep, stopping with about two reps in reserve.','reps');
+      // one more rep on each set below the top, except sets that were already at 1 rep in reserve
+      const next=sets.map((s,i)=>{const p=previous[i]||previous[previous.length-1];const add=rirOf(p)===1?0:1;return{...s,r:Math.min(max,Math.max(min,Number(p.r)+add))}});
+      return make(next,tip('Same weight, one more rep on each set, stopping with about two reps in reserve.'),'reps');
     }
-    if(last.plannedSetCount===null||last.plannedSetCount<=0||previous.length<last.plannedSetCount)return make(sets,'The full set prescription was not recorded or completed last time. Repeat the planned sets before adding weight.','hold');
-    // A single load is needed: never turn mixed top/back-off sets into one heavy target.
     const weights=new Set(previous.map(s=>Number(s.w)));
     if(weights.size!==1)return make(sets,'Last time used different weights across sets. Keep those set-by-set loads; no blanket increase is suggested.','hold');
-    const weight=Number(previous[0].w), increment=number(entry.inc);
-    if(eq.equipment==='bodyweight'||weight<=0||increment===null||increment<=0||increment>weight*.1)return make(sets,'The configured increase would exceed 10% or needs a known external load. Use a smaller increment or build reps first.','hold');
-    const next=round(weight+increment);
-    return make(Array.from({length:count},()=>({w:next,r:min})),`Last time: ${weight} lb for all ${previous.length} sets at ${max}+ reps, with at least 2 reps in reserve. Current recovery supports trying ${next} lb; confirm during your warmup.`,'increase',true);
+    const weight=Number(previous[0].w),increment=number(entry.inc);
+    if(eq.equipment==='bodyweight'||!(weight>0))return make(sets,'Top of the range without external load: add reps, slow the lowering, or use a harder variation.','hold');
+    if(increment===null||increment<=0)return make(sets,'Set a weight increment (Edit) to get a weight increase suggestion.','hold');
+    if(previous.some(s=>rirOf(s)===1))return make(sets,'Top of the range, but at about one rep in reserve. Repeat this weight once more before adding load.','hold');
+    const next=round(weight+increment),unlogged=previous.some(s=>rirOf(s)===null),big=increment>weight*.15;
+    const why=`Last time: ${weight} lb for all ${previous.length} sets at ${max}+ reps${unlogged?'':', with at least 2 reps in reserve'}. Try ${next} lb${big?', a big jump for this lift, so expect reps near the bottom of the range':''}.`;
+    return make(Array.from({length:count},()=>({w:next,r:min})),tip(why+(unlogged?' Reps in reserve weren’t logged, so check the first set feels right.':'')+(health&&health.level==='ready'&&recent?' Recovery supports it.':'')),'increase',true);
   }
   return {equipmentOptions,bases,equipment,key,matchingHistory,suggestion,readiness,recommend};
 })();

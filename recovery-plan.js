@@ -34,13 +34,20 @@ const Recovery=(()=>{
  function score(day,F){let w=0,sum=0;const bad=new Map();for(const e of day.exercises||[]){const n=Math.max(1,Number(e.sets)||(e.sets&&e.sets.length)||1);const x=F[e.muscle],fr=x?x.fresh:100;w+=n;sum+=n*fr;if(recovering(x))bad.set(e.muscle,x.direct)}
   return{fresh:w?Math.round(sum/w):100,bad:[...bad.entries()].sort((a,b)=>a[1]-b[1]).map(([m])=>m)}}
  function lastDone(day){let t=0;for(const s of S.sessions)if(s.dayId===day.id||s.dayName===day.name)t=Math.max(t,s.date);return t}
+ // Among workouts whose muscles are recovered (set-weighted ≥ 75%), do the one that has waited longest. Following the
+ // program in order this is exactly the normal rotation; after a skipped or swapped day it brings that day back next.
+ // If nothing is recovered, pick the freshest (with a small bonus for waiting) and trim it.
  function pick(){const core=S.days.filter(d=>d.optional!==true&&d.exercises&&d.exercises.length);const rot=WorkoutPlan.nextDay(S.days,S.sessions);if(!rot||core.length<2)return{day:rot,why:null,switched:false,F:fatigue()};
-  const F=fatigue(),sc=new Map(core.map(d=>[d,score(d,F)])),r=sc.get(rot)||score(rot,F);
-  if(r.fresh>=75)return{day:rot,F,switched:false,score:r,why:adjText(rot,F)};
-  const now=Date.now();let best=rot,bs=-1;for(const d of core){const s=sc.get(d),waited=Math.min(7,(now-(lastDone(d)||0))/864e5);const v=s.fresh+waited*1.5;if(v>bs){bs=v;best=d}}
+  const F=fatigue(),sc=new Map(core.map(d=>[d,score(d,F)])),r=sc.get(rot)||score(rot,F),now=Date.now(),wt=d=>lastDone(d)||0,idx=d=>core.indexOf(d);
+  const ready=core.filter(d=>sc.get(d).fresh>=75).sort((a,b)=>wt(a)-wt(b)||((idx(a)-idx(rot)+core.length)%core.length)-((idx(b)-idx(rot)+core.length)%core.length));
+  if(ready.length){const best=ready[0],b=sc.get(best);
+   if(best===rot)return{day:rot,F,switched:false,score:r,why:adjText(rot,F)};
+   const since=wt(best)?`hasn't been done since ${new Date(wt(best)).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}`:'hasn’t been done yet';
+   const lead=r.fresh>=75?`${best.name} ${since}, so it goes next and nothing in your program gets skipped.`:`${r.bad.length?`${rot.name} would hit ${list(r.bad)} again before ${r.bad.length>1?'they have':'it has'} recovered (${why(F[r.bad[0]])}).`:`${rot.name}'s muscles are less recovered.`} ${best.name}'s muscles are ${b.fresh>=85?'fresh':'recovered'}.`;
+   return{day:best,F,switched:true,score:b,from:rot,why:lead+(b.bad.length?' '+adjText(best,F):'')}}
+  let best=rot,bs=-1;for(const d of core){const s=sc.get(d),waited=Math.min(7,(now-wt(d))/864e5);const v=s.fresh+waited*1.5;if(v>bs){bs=v;best=d}}
   const b=sc.get(best);
-  if(best!==rot&&b.fresh-r.fresh>=10)return{day:best,F,switched:true,score:b,from:rot,why:`${r.bad.length?`${rot.name} would hit ${list(r.bad)} again before ${r.bad.length>1?'they have':'it has'} recovered (${why(F[r.bad[0]])}).`:`${rot.name}'s muscles are less recovered.`} ${best.name}'s muscles are ${b.fresh>=85?'fresh':'more recovered'}.${b.bad.length?' '+adjText(best,F):''}`};
-  return{day:rot,F,switched:false,score:r,tired:b.fresh<55,why:b.fresh<55?`Most muscles are still recovering. If you lift, ${rot.name} is the best fit, trimmed for recovery. A walk or easy cardio is a good alternative today.`:adjText(rot,F)}}
+  return{day:best,F,switched:best!==rot,from:best!==rot?rot:undefined,score:b,tired:true,why:`Most muscles are still recovering. If you lift, ${best.name} is the best fit, trimmed for recovery. A walk or easy cardio is a good alternative today.${b.bad.length?' '+adjText(best,F):''}`}}
  function effects(day,F){const skip=[],trim=new Set();const ex=day.exercises||[];for(const e of ex){if(!recovering(F[e.muscle]))continue;if(e.optionalAccessory&&ex.length>1)skip.push(e.name);else if((Number(e.sets)||(e.sets&&e.sets.length)||1)>1)trim.add(e.muscle)}return{skip,trim:[...trim]}}
  function adjText(day,F){const x=effects(day,F),out=[];
   if(x.trim.length)out.push(`${cap(list(x.trim))} ${x.trim.length>1?'are':'is'} still recovering, so ${x.trim.length>1?'those lifts get':'that lift gets'} one set fewer today.`);
@@ -52,11 +59,11 @@ const Recovery=(()=>{
  // optional extras for a recovering muscle are skipped for today; other lifts lose one set
  function adjust(W){const F=fatigue(Date.now(),W.id),skipped=[];W.entries=W.entries.filter(e=>{if(!recovering(F[e.muscle]))return true;
    if(e.optionalAccessory&&W.entries.length>1){skipped.push(e.name);return false}
-   if(e.sets.length>1){e.sets.pop();e.recoveryNote=`${e.muscle}: ${why(F[e.muscle])} · one set fewer`}return true});
+   if(e.sets.length>1){e.sets.pop();e.plannedSetCount=Math.max(1,(Number(e.plannedSetCount)||e.sets.length+1)-1);e.recoveryNote=`${e.muscle}: ${why(F[e.muscle])} · one set fewer`}return true});
   if(skipped.length)W.recoverySkipped=skipped;
   // poor sleep / HRV / resting HR today: the last set of each small lift comes off too
   let rd=null;try{rd=typeof trainingReadiness==='function'?trainingReadiness():null}catch(e){}
-  if(rd&&rd.level==='easy'){W.lowReadiness=true;for(const e of W.entries)if(!e.compound&&!e.recoveryNote&&e.sets.length>1){e.sets.pop();e.recoveryNote='Low recovery today · one set fewer'}}
+  if(rd&&rd.level==='easy'){W.lowReadiness=true;for(const e of W.entries)if(!e.compound&&!e.recoveryNote&&e.sets.length>1){e.sets.pop();e.plannedSetCount=Math.max(1,(Number(e.plannedSetCount)||e.sets.length+1)-1);e.recoveryNote='Low recovery today · one set fewer'}}
   return W}
  function sheet(){const F=fatigue(),rows=MUS.map(m=>[m,F[m]]).sort((a,b)=>a[1].fresh-b[1].fresh);const p=pick();
   openSheet(`<h3>Muscle recovery</h3><div class="mu sm" style="margin-top:4px">From your logged sets and activities over the last 4 days. Big muscles need about 3 days after hard work, arms, calves and abs about 2.</div>

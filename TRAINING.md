@@ -34,7 +34,7 @@ Each full session has **14 working sets**, with the guide allowing roughly 40–
 
 **2 + Optional** adds C: incline machine press 2×8–12, single-arm pulldown 2×10–15, cable lateral raise 2×12–20, reverse pec deck 2×12–20, optional preacher curl 2×10–15 and optional pressdown 2×10–15. It starts at the lower end of the source's allowed set ranges: 8 sets without arms, 12 with them. C is manually available on Train and never advances the A/B queue or counts toward the two-core-session goal. Its completed sets and workout remain in history. A/B day names remain stable across the two profiles so the rotation continues when switching; missed days do not reset it.
 
-Start near **2 RIR**, aiming for 1–3 clean reps left. Rest timers begin at **120 seconds for compounds and 90 for smaller lifts**, with extra rest encouraged when needed. For 3×6–10, 10/9/8 means repeat the load; every set reaching 10 with control and at least 2 RIR can justify considering a small increase. The existing automatic coach still requires its separate setup, history and recovery checks. Actual RIR is never prefilled. Set a repeatable low incline for the incline presses. Confirm unknown machine weight meanings, single-dumbbell logging and setup identifiers before comparing loads; no machine-to-dumbbell conversion is assumed.
+Start near **2 RIR**, aiming for 1–3 clean reps left. Rest timers begin at **120 seconds for compounds and 90 for smaller lifts**, with extra rest encouraged when needed. For 3×6–10, 10/9/8 means repeat the load; every set reaching 10 with control and at least 2 RIR can justify considering a small increase. The app's targets follow the rules in **How targets are set** below. Actual RIR is never prefilled. Set a repeatable low incline for the incline presses. Confirm unknown machine weight meanings, single-dumbbell logging and setup identifiers before comparing loads; no machine-to-dumbbell conversion is assumed.
 
 Use the first week to establish comfortable repeatable loads, then build reps over several weeks. Add optional work only when core sessions are consistent and recovery permits; reduce it temporarily with repeated poor performance and poor sleep. Protect sleep opportunity, and do not treat wearable readings as a command to lift heavier.
 
@@ -56,6 +56,25 @@ Start around 2 RIR, aiming for 1–3 good reps left as described in the source. 
 Pull-ups default to bodyweight; the assisted alternative appears in the cue. They use manual load progression even after changing equipment, because assistance is the inverse of resistance. Named assisted/counterweight movements also suppress automatic weight increases. Record assistance in notes and keep equipment setups separate. This exercise-specific restriction is not inherited when swapping to an unrelated exercise.
 
 Selecting this plan preserves saved routines, completed history and any active workout. The prior Minimalist styles remain available as shortened alternatives, not the original prescription.
+
+
+## How targets are set
+
+Each exercise's target comes from your last matching session: same exercise, equipment, weight basis and named setup. The rule is double progression.
+
+1. **Build reps.** While any set is below the top of the rep range, keep the weight and add one rep to each set. A set logged at 1 rep in reserve keeps its reps instead of adding one.
+2. **Then add weight.** Once every planned set reaches the top of the range at one weight, add the exercise's increment and restart at the bottom of the range. A jump over 15% of the weight, such as 2.5 lb on a 15 lb dumbbell, is still suggested, with a note to expect reps near the bottom.
+3. **Hold** (repeat last time) when there's a real reason:
+   - Health readiness says "keep today easier": poor sleep, low HRV, high resting heart rate, or you already lifted today. Readings from today or yesterday count, because exports arrive a day late.
+   - Last session had fewer completed sets than planned. A recovery trim lowers that session's plan, so a deliberately shorter session still counts as complete.
+   - A set went to failure (0 reps in reserve), or the top-of-range session had a set at 1 rep in reserve. That holds the weight only.
+   - Sets used different weights, the lift has no external load, or no increment is set.
+   - A note mentions pain, a failed rep or not finishing.
+   - The movement is assisted or set to manual progression.
+   - The last matching session is over four weeks old: re-establish a comfortable baseline first.
+4. **Reminders, not blocks.** If reps in reserve weren't logged, or the equipment or machine isn't named, the target still progresses and the note says what to check.
+
+Checked by `tools/test-training-coach.cjs` (the rules) and `tools/test-progression.cjs` (eight simulated weeks following the app's own suggestions).
 
 ## Per-lift targets and guidance
 
@@ -82,7 +101,7 @@ The four-day starting routine is:
 
 Aim for 1–2 reps in reserve (RIR), starting near 2. Actual RIR fields stay blank until logged; the target is not a measurement. Rest defaults within these routines are 120 seconds for compounds and 90 seconds for accessories. Exercise-specific rests drive both estimates and timers. Change **Rest seconds** in the routine editor, or clear it to use the global default. Workout entries retain their prescribed effort, rest and coaching cue, separate from dated user notes.
 
-Build reps at the same load before adding weight. Automatic load increases retain the stricter requirement of at least two recorded RIR and matching equipment/history/recovery conditions. A set logged at 1 RIR correctly holds back an automatic increase. Machine weight meanings and setup identifiers must be confirmed; plate-loaded and stack machines are not assumed interchangeable.
+Build reps at the same load before adding weight. A set logged at 1 RIR holds back a weight increase; a set at 0 RIR holds reps and weight. Different equipment, weight bases or named machines keep separate histories; plate-loaded and stack machines are not assumed interchangeable. See **How targets are set** below.
 
 This shorter version deliberately uses less volume than the pasted five-to-seven-exercise routine. It emphasizes upper chest, lats and shoulders while retaining quad work, a hip hinge and knee flexion across two lower days. It does not claim every muscle receives ten direct sets weekly, guarantee recovery in 48 hours, or prescribe loaded neck exercises. Existing calorie, protein and activity goals are not changed by selecting a training plan.
 
@@ -149,7 +168,7 @@ Lift picks the next workout for you (`recovery-plan.js`). It starts from your pr
 
 - **Muscle fatigue.** Only sets logged as done with at least one rep count, and only hard ones (RIR 4 or less, or not recorded). A workout finished with nothing logged is never saved. Each set adds fatigue to its own muscle (direct work). Helper muscles get a smaller share (indirect work): pressing loads triceps and shoulders, pulling loads biceps and rear shoulders, and squats and hinges load glutes. Romanian deadlifts and other hamstring work no longer count toward back, because "Back" here means lats and upper back. Fatigue fades over the muscle's recovery window: about 72 h for chest, back, quads, hamstrings and glutes, 60 h for shoulders, and 48 h for biceps, triceps, calves and abs. Leg-heavy activities such as hockey, running, cycling and skating count as direct work for the legs; rowing and climbing for the back.
 - **Direct vs indirect.** Indirect work lowers a muscle's percentage a little, but only direct work can mark a muscle as recovering or remove a set. Every adjustment names its source, for example "Back: 7 hard sets in Upper A, 2 days ago · one set fewer", and the Muscle recovery sheet lists what contributed to each muscle.
-- **Picking the day.** If the program's next day trains muscles that are on average at least 75% recovered (weighted by sets), it stays. Otherwise the core day whose muscles are clearly fresher, by at least 10 points, is chosen instead, with a small preference for days that have waited longest. If nearly everything is still recovering, the program's next day stays but Lift suggests easy cardio as an alternative.
+- **Picking the day.** Among the core days whose muscles are on average at least 75% recovered (weighted by sets), Lift picks the one that has waited longest since you last did it. Following the program in order, that's exactly the normal rotation; after a skipped or swapped day, it brings that day back as soon as its muscles are ready, so nothing is left out. If no day is recovered, it picks the freshest (with a small bonus for waiting), trims it, and suggests easy cardio as an alternative.
 - **Adjusting the workout.** When a workout starts, any muscle whose direct work leaves it below 60% recovered loses one set on its lifts (never below one set). Optional extras for that muscle are skipped for the day and can be added back with + Exercise. If today's sleep, HRV or resting-heart-rate readiness says "keep today easier", the last set of each isolation lift also comes off.
 - **Explanations.** The Train card says why it chose the workout ("Switched for recovery" when it changed the order), the Targets list shows trimmed and skipped lifts, and **Muscle recovery** shows every muscle's percentage and when it was last worked.
 
