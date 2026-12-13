@@ -99,6 +99,6 @@ const WorkoutPlan = (() => {
     state.goals.lifts = state.plan.days.filter(Boolean).length;
     return true;
   }
-  return {lengths, mode, migrate, restSeconds, prescription, requiredSessions, nextDay, stats, preview, switchTo};
+  return {lengths, mode, migrate, restSeconds, prescription, sessionDay, requiredSessions, nextDay, stats, preview, switchTo};
 })();
 if (typeof module !== 'undefined') module.exports = WorkoutPlan;

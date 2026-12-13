@@ -4,6 +4,51 @@ const C=require('../training-coach.js');
 const now=new Date(2026,10,21,12).getTime();
 const today='2026-11-21';
 const ready={level:'ready',asOf:today};
+
+test('calendar-day lifting holds progression even with a missing or stale Health feed',()=>{
+ const workout={...past(),date:now-864e5,end:now-3600000};
+ for(const updated of [null,now-40*3600000]){
+  const r=C.readiness({now,updated,sessions:[workout]});
+  assert.equal(r.level,'easy');
+  assert.equal(r.trimAccessories,false);
+  assert.equal(rec({health:r}).status,'hold');
+ }
+ workout.entries[0].sets.forEach(s=>s.done=false);
+ assert.equal(C.readiness({now,sessions:[workout]}).level,'unknown');
+ assert.equal(C.readiness({now,manualSleep:4}).trimAccessories,true);
+ assert.equal(C.readiness({now,manualSleep:8}).level,'unknown');
+});
+test('holds do not force missed reps and rep cues only name sets with room',()=>{
+ const s=past(), sets=s.entries[0].sets;
+ sets[2].r=4;sets[2].rir=0;
+ assert.equal(rec({sessions:[s]}).sets[2].r,4);
+ sets[1].r=9;sets[1].rir=1;sets[2].r=8;sets[2].rir=2;
+ const goal=rec({sessions:[s]});
+ assert.deepEqual(goal.sets.map(s=>s.r),[10,9,9]);
+ assert.match(goal.note,/on set 3 /);
+ sets[2].rir=1;
+ assert.equal(rec({sessions:[s]}).status,'hold');
+ assert.equal(rec({entry:{...entry(),recovering:true}}).up,false);
+});
+test('later sets count for progress, a different set count or assistance cannot masquerade as a gain',()=>{
+ const log=reps=>({plannedSetCount:3,sets:reps.map(r=>({w:50,r}))});
+ const series=[6,7,8,9].map(n=>log([10,n,n]));
+ assert.equal(C.stalled(entry(),series),false);
+ assert.equal(C.stalled(entry(),Array(4).fill(series[0])),true);
+ assert.deepEqual(C.change(entry(),series[0],series[1]),{kind:'reps',delta:2,before:22,after:24});
+ assert.equal(C.change(entry(),series[2],log([10,10])),null);
+ assert.equal(C.change(entry(),series[0],{...series[1],plannedSetCount:4}),null);
+ assert.equal(C.change({name:'Assisted pull-ups'},series[0],series[1]),null);
+ assert.equal(C.comparableLoad({name:'Pull-ups'}),false);
+ assert.equal(C.comparableLoad({name:'Bench press',autoLoadProgression:false}),false);
+});
+test('only bodyweight reps can enter history without a load',()=>{
+ const previous=past({name:'Push-ups',sets:[{r:10,w:'',done:true}]});
+ assert.equal(C.matchingHistory([previous],{name:'Push-ups'})[0].sets[0].w,0);
+ assert.equal(previous.entries[0].sets[0].w,'');
+ previous.entries[0].name='Bench press';
+ assert.equal(C.matchingHistory([previous],{name:'Bench press'}).length,0);
+});
 const entry=()=>({name:'Incline DB Press',sets:3,min:6,max:10,inc:2.5});
 const past=(options={})=>({id:'past',date:now-86400000,entries:[{...entry(),plannedSetCount:3,sets:[1,2,3].map(()=>({w:50,r:10,rir:2,done:true})),...options}]});
 const rec=(options={})=>C.recommend({entry:entry(),sessions:[past()],health:ready,now,...options});

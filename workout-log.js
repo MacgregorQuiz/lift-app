@@ -3,8 +3,8 @@
 const WLog=(()=>{
  let open=new Set();
  const est=s=>e1rm(+s.w,+s.r);
- function stats(w){let sets=0,vol=0;for(const e of w.entries)for(const x of e.sets){sets++;vol+=(+x.w||0)*(+x.r||0)}
-  let prs=0;for(const e of w.entries){if(!e.sets.length)continue;let prev=0;for(const h of hist(e,w.id))for(const x of h.sets)prev=Math.max(prev,est(x));if(prev>0&&Math.max(...e.sets.map(est))>prev)prs++}
+ function stats(w){let sets=0,vol=0;for(const e of w.entries)for(const x of e.sets){sets++;vol+=volumeOf(e,x)}
+  let prs=0;for(const e of w.entries){if(!e.sets.length)continue;const prev=bestE1(e,w.id);if(prev>0&&Math.max(...e.sets.map(est))>prev)prs++}
   return{sets,vol,prs,min:w.end?Math.max(1,Math.round((w.end-w.date)/60000)):null}}
  const wkLabel=ws=>{const t=ymd(weekStart()),d=ymd(ws);return d===t?'This week':d===addDays(t,-7)?'Last week':'Week of '+new Date(ws).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
  function draw(){$('#title').textContent='Train';$('#sub').textContent='History';
@@ -28,10 +28,10 @@ const WLog=(()=>{
  // every logged session for one exercise (same equipment setup), newest first
  function sheet(e){const all=hist(e).slice().reverse(),pts=all.slice(0,12).reverse().map(h=>Math.max(...h.sets.map(est)));
   const best=all.length?Math.max(...all.flatMap(h=>h.sets.map(est))):0;
-  const spark=pts.length>1?(()=>{const a=Math.min(...pts),b=Math.max(...pts),r=b-a||1;return`<svg class="wl-spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts.map((v,i)=>r1(i/(pts.length-1)*100)+','+r1(27-(v-a)/r*24)).join(' ')}" fill="none" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`})():'';
+  const comparable=TrainingCoach.comparableLoad(e,all),spark=comparable&&pts.length>1?(()=>{const a=Math.min(...pts),b=Math.max(...pts),r=b-a||1;return`<svg class="wl-spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts.map((v,i)=>r1(i/(pts.length-1)*100)+','+r1(27-(v-a)/r*24)).join(' ')}" fill="none" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`})():'';
   openSheet(`<h3>${esc(e.name)}</h3><div class="mu sm">${esc(equipmentLabel(e))}</div>
-  ${all.length?`<div class="row sp" style="margin-top:12px"><div><div class="k">Best est. 1RM</div><div class="stat">${r1(best)}<span class="mu sm"> lb</span></div></div><div style="text-align:right"><div class="k">Sessions</div><div class="stat">${all.length}</div></div></div>${spark}
-  <div class="plist" style="max-height:52vh">${all.slice(0,20).map(h=>{const top=Math.max(...h.sets.map(est));return`<div class="kv"><span>${fmtD(h.date)}${top>=best-1e-9?' <span class="badge">best</span>':''}</span><span class="num" style="color:var(--tx)">${h.sets.map(x=>x.w+'×'+x.r).join('  ')}</span></div>`}).join('')}</div>`
+  ${all.length?`<div class="row sp" style="margin-top:12px">${comparable?`<div><div class="k">Best est. 1RM</div><div class="stat">${r1(best)}<span class="mu sm"> lb</span></div></div>`:'<span class="mu sm">Manual progression</span>'}<div style="text-align:right"><div class="k">Sessions</div><div class="stat">${all.length}</div></div></div>${spark}
+  <div class="plist" style="max-height:52vh">${all.slice(0,20).map(h=>{const top=Math.max(...h.sets.map(est));return`<div class="kv"><span>${fmtD(h.date)}${comparable&&top>=best-1e-9?' <span class="badge">best</span>':''}</span><span class="num" style="color:var(--tx)">${h.sets.map(x=>x.w+'×'+x.r).join('  ')}</span></div>`}).join('')}</div>`
   :'<div class="mu sm" style="margin-top:12px">No logged sessions for this exercise and setup yet.</div>'}
   <button class="big" id="whOk" style="margin-top:14px">Close</button>`);$('#whOk').onclick=closeSheet}
  return{render:draw,sheet,stats}

@@ -1,4 +1,84 @@
 /* Lift — dark performance-tracker theme */
+/* Keep the workout and gym information above the dated Health overview. */
+.card.day-card{background:radial-gradient(ellipse at 90% 12%,#15373780,transparent 60%),linear-gradient(145deg,#142125,#10161a 70%);padding:17px 16px 4px;border-color:#284243;overflow-wrap:anywhere}
+.day-card .day-eyebrow,.day-focus .k{color:var(--ac)}
+.day-week{font-size:12px;color:#bdcfce;font-variant-numeric:tabular-nums}
+.day-lead{display:grid;grid-template-columns:minmax(0,1fr) 31%;align-items:center;gap:8px;margin:10px 0}
+.day-lead .hero{font:750 clamp(26px,7.6vw,36px)/1.05 system-ui,sans-serif;letter-spacing:-.04em;text-transform:none;margin:4px 0 8px}
+.day-lead .sm{color:#cfdbdc;line-height:1.45}
+.muscle-map{display:block;width:100%;max-width:120px;justify-self:end}
+.day-meta,.day-previous,.day-focus small,.easy-day{font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
+.day-meta{color:#e6eff0}
+.day-previous,.day-focus small{color:#abbcc1}
+.day-card .bar{margin-top:10px}
+.day-ready{font-size:13px;line-height:1.5}
+.day-ready summary{cursor:pointer;color:#abc1c6;padding:10px 0}
+.day-card .length-picker{margin-top:8px}
+.day-focus{background:#09111494;padding:12px 13px;margin:13px 0;border:1px solid var(--line);border-radius:11px;font-size:14px;line-height:1.5}
+.day-focus strong,.day-focus small,.day-focus .k{display:block}
+.day-focus .k{margin-bottom:3px;letter-spacing:.08em}
+.day-focus strong{font-size:17px}
+.easy-day{color:var(--warn)}
+.day-card .big{margin-top:10px;white-space:normal;min-height:52px;height:auto;padding:12px 8px}
+.day-focus+.big{margin-top:0}
+.day-actions,.club-links,.club-rating{display:flex;align-items:center;gap:6px}
+.day-actions button,.club-rating button{flex:1;min-width:0;text-align:center;font-size:13px;padding:4px}
+.day-actions button{background:none;border:0;color:#c3d2d6}
+.day-actions button+button{position:relative;color:var(--ac)}
+.day-actions button+button:before{content:'';height:16px;position:absolute;left:0;top:14px;border-left:1px solid var(--edge)}
+.card.club{padding:0 14px;line-height:1.45;font-size:14px}
+.club summary,.session-targets summary{list-style:none;cursor:pointer;padding:12px 0;position:relative}
+.club summary::-webkit-details-marker,.session-targets summary::-webkit-details-marker{display:none}
+.club summary{padding-right:18px;font-weight:600;font-size:13px;color:#cddedb;border-top:1px solid var(--edge)}
+.club summary:after,.session-targets summary:after{content:'+';position:absolute;right:1px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--ac)}
+.club details[open] summary:after,.session-targets details[open] summary:after{content:'−'}
+.club [data-hours]{color:#a3b9bf;font-weight:400;font-size:12px;margin-top:2px}
+.club-links{justify-content:space-between;padding:12px 0}
+.club-links a,.club-links button{flex:none;font-size:13px;line-height:20px;font-weight:600;color:var(--ac);padding:11px;background:#172b29;border-radius:10px;border:1px solid #268570;text-decoration:none}
+.club-links [hidden]{display:none}
+.club [data-chart]{padding:6px 0;background:none;border:0;color:var(--ac);font-size:13px}
+.club-history,.club-address{border-top:1px solid var(--edge);padding-top:10px}
+.club-history,[data-visits]{margin:10px 0}
+.club-hour{display:grid;grid-template-columns:52px 1fr;gap:5px;align-items:center;margin:12px 0}
+.club-hour b{grid-row:span 2}
+.club-hour>span{color:#c9d4db;font-size:12px}
+.club-meter{display:flex;height:6px;border-radius:3px;overflow:hidden}
+.club-meter i{background:var(--ac)}
+.club-meter i:nth-child(2){background:#97abc1}
+.club-meter i:nth-child(3){background:#ffc16b}
+.club-chart{max-width:400px;margin:auto;line-height:1.5}
+.club-chart .coach-field input{width:100%;display:block;margin:6px 0}
+.club-chart iframe{display:block;width:100%;height:clamp(410px,60vh,500px);border:0;margin:8px 0}
+.club-chart [role=status]:not(:empty){padding:10px;background:var(--card2);border-radius:10px;margin:10px 0}
+.club-chart .big{margin:10px 0;letter-spacing:.02em;text-transform:none}
+.club-policy,.club-direct{font-size:13px}
+.club-policy summary,.club-direct{cursor:pointer;padding:12px 0}
+.club-direct{display:block;text-align:center}
+.club-rating{margin:10px 0}
+.club-rating button[aria-pressed=true]{border-color:var(--ac);color:var(--ac)}
+.club small{display:block;margin-bottom:14px}
+.session-targets details{border-top:1px solid var(--edge);line-height:1.5;overflow-wrap:anywhere}
+.session-targets .row{margin-bottom:10px}
+.session-targets summary{padding-right:24px}
+.session-targets summary span,.session-targets summary b{display:block}
+.session-targets .target-line{color:var(--ac);font-variant-numeric:tabular-nums;font-size:14px}
+.session-targets details>div{color:#bdcbd1;padding-bottom:12px}
+.session-targets .gm-recov{margin:0 0 10px}
+.gm-card .equipment-btn{background:none;min-height:36px;padding:5px 0;border:0;overflow-wrap:anywhere;margin:0}
+.gm-card .lift-target{margin:8px 0 0;padding:8px 10px}
+.gm-card .gm-last{line-height:1.45;font-size:13px}
+.gm-card .gm-last b{color:var(--ac)}
+.gm-card .gm-last small{display:block;font-size:13px}
+.gm-card .gm-links{flex-wrap:wrap;gap:6px}
+.gm-card .gm-links>*{flex:1;padding:8px;font-size:13px;justify-content:center;text-align:center;min-height:44px}
+.gm-card .gm-name{overflow-wrap:anywhere}
+.coach-field{display:block;font-size:14px;margin:12px 0}
+.coach-field select,.coach-field textarea{width:100%;display:block;margin-top:5px}
+.coach-field textarea{min-height:68px}
+.coach-consent{font-size:14px;display:flex;align-items:center;gap:9px;min-height:44px}
+.coach-consent input{width:19px;height:19px;flex:none}
+#aiInsightResult{overflow-wrap:anywhere;line-height:1.5}
+@media(max-width:365px){.card.day-card{padding:13px 12px 4px}.day-card .k,.day-week{font-size:10px}.day-lead .sm{font-size:12px}.gm-card>.row:first-child{flex-wrap:wrap}.gm-card .gm-step{grid-template-columns:58px minmax(0,1fr) 58px}}
 .length-picker{border:0;padding:0;margin:18px 0 10px;min-width:0}
 .length-picker legend{font-size:11px;text-transform:uppercase;letter-spacing:.12em;font-weight:700;color:var(--mu);margin-bottom:8px}
 .length-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -303,7 +383,28 @@ input[type=checkbox]{flex-shrink:0;width:20px;min-height:20px;accent-color:var(-
 .gm-link{width:100%;background:none;border:0;color:var(--mu);font-size:13px;font-weight:600;min-height:40px;margin-top:8px}
 .tcol{flex:1;display:flex;flex-direction:column;min-width:0}#timerNext{font-size:12px;font-weight:600;color:#9fe9d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#timerNext:empty{display:none}
 body.gym #timer{position:static;margin:8px 0 0;animation:none}
-#gmLog,#gmFinish{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:3;box-shadow:0 -10px 24px 6px #13181c}
+.gm-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.gm-edit .gm-step{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:0}
+.gm-edit .gm-step label{grid-column:1 / -1;grid-row:1;height:63px;min-width:0;border-radius:10px}
+.gm-edit .gm-step input{font-size:34px;height:40px}
+.gm-edit .gm-step button{min-height:44px;height:44px;font-size:25px;border-radius:9px}
+.gm-edit .gm-rir{grid-column:1 / -1;margin:3px 0 6px}
+.gm-card .gm-edit{margin-top:8px}
+.gm-card .gm-sets{margin-top:8px}
+.gm-card #gmLog,.gm-card #gmFinish{min-height:54px}
+.performance h3{margin-top:14px}
+.performance-counts{display:grid;grid-template-columns:repeat(3,1fr);font-size:13px;color:#b4c5cd;margin:16px 0}
+.performance-counts b{display:block;font:700 32px/1 var(--num);color:var(--ac);margin-bottom:6px}
+.performance-counts div:last-child b{color:#fff}
+.performance details{border-top:1px solid var(--edge);padding-bottom:6px;font-size:14px;line-height:1.5}
+.performance summary{cursor:pointer;padding:12px 0 6px;overflow-wrap:anywhere}
+.performance summary span{display:block;margin-left:16px;color:#bbc9cd}
+.performance .gain,.growth-guide summary,.growth-guide a{color:var(--ac)}
+.muscle-count{display:grid;grid-template-columns:84px minmax(0,1fr) 60px;gap:12px;align-items:center;font-size:13px;margin:12px 0}
+.muscle-count>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.muscle-count .bar{position:relative;overflow:visible}
+.muscle-count .bar span{position:absolute;top:-3px;bottom:-3px;background:#d8f0ed;width:2px}
+@media(prefers-reduced-motion:reduce){html *,html *::after{animation:none!important;transition:none!important}}
 .gm-dots button.opt:not(.done):not(.part){background:none;box-shadow:inset 0 0 0 1.5px #3a444c}.gm-dots button.opt.on{box-shadow:0 0 0 2px #fff}
 
 /* weekly review */
