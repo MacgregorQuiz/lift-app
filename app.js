@@ -69,7 +69,7 @@ function home(){if(S.active){view='workout';return workout()}
  const last=sorted().slice(-1)[0];
  $('#view').innerHTML=trainSeg('home')+fieldGuidePrompt()+`<div class="card"><div class="k">Next workout</div><div class="hero">${esc(d?d.name:'—')}</div>
  <div class="mu sm">${d?workoutEstimate(d):''}${last?' · last: '+esc(last.dayName)+' '+fmtD(last.date):''}</div>
- ${(()=>{const p=Recovery.pick();return p.why?`<div class="why-pick ${p.switched?'sw':''}"><b>${p.switched?'Switched for recovery':'Why this workout'}</b><span>${esc(p.why)}</span></div>`:''})()}${Recovery.chips()}
+ ${(()=>{const p=Recovery.pick();return p.why?`<div class="why-pick ${p.switched?'sw':''}"><b>${p.switched&&p.from?'Instead of '+esc(p.from.name):'Why this workout'}</b><span>${esc(p.why)}</span></div>`:''})()}${Recovery.chips()}
  ${lengthPicker()}<button class="plan-link" data-go="program">${esc(TEMPLATES[S.plan.tpl]?.name||'Custom program')} · Training settings ›</button><div style="margin-top:10px">${readyPill()}</div><div style="margin-top:14px"><button class="big" id="start">Start workout</button></div>
  <div class="row wrap" style="margin-top:10px">${S.days.filter(x=>x.id!==d?.id).map(x=>`<button class="pill alt" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div></div>
  <div class="card"><div class="row sp"><div class="k">This week</div><span class="num"><b id="wk">${n}</b> / ${g} ${S.days.some(d=>d.optional)?'core ':''}lifts</span></div>${weekStrip()}
