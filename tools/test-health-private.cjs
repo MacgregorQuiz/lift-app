@@ -9,6 +9,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   if(mode==='401')return r.fulfill({status:401,headers:{'access-control-allow-origin':'*'},body:'{}'});
   r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({updated:new Date(Date.now()-6e4).toISOString().replace('Z','+00:00'),days:[{date:day,steps:4321,hrv:66}]})})});
  await p.goto(process.env.LIFT_URL||'http://127.0.0.1:8000/');await p.waitForFunction(()=>window.LIFT&&!document.querySelector('nav button[disabled]'));
+ for(let i=0;i<50&&!publicHits;i++)await p.waitForTimeout(100); // the request can follow the first paint
  assert.ok(publicHits>0,'reads the public placeholder before a token is set');
  await p.click('nav [data-v="more"]');await p.click('[data-health-setup]');
  assert.ok(await p.isVisible('#hpTok'));await p.fill('#hpTok','github_pat_TEST');await p.click('#hpOn');

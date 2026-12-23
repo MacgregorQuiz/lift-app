@@ -115,6 +115,23 @@ Checked by `tools/test-training-coach.cjs` (the rules, plus a simulated lifter w
 
 **Weekly review.** Each workout records the required sets it asked for when it started, after any recovery or time adjustments. The review adds those up and points out a muscle only when under three quarters of them were done. Workouts from before this was recorded are not judged.
 
+## Your gym's weights
+
+**More → Your gym's weights** records the dumbbells, plates, bar and EZ bar weight a gym has. A machine or cable station is set from its own **Weights** button during a workout, because stacks differ; it is saved against that exercise's equipment and setup name. The rules are in `gear.js` and the screens in `gym-setup.js`. Everything is saved in `S.settings.gear`, so it is part of backups and sync.
+
+- Nothing changes for equipment that has not been set up.
+- An increase picks the weight closest to the exercise's own step, always heavier than last time. A reduction picks the one closest to 10% lighter. If there is none that way, the target holds and says why.
+- A past weight that is not on the list becomes the next one down, with a note. It is never rounded up: if nothing lighter exists the weight stays and the note says so. Logged history is never changed.
+- With different weights per set, a set already at the end of the list stays there while the others move.
+- Dumbbell weights logged as a total are left alone, because a total can mean one dumbbell or two.
+- Bodyweight and assisted lifts are left alone: less assistance would make them harder.
+- Warm-ups, the − / + buttons, the plate helper and the rep estimates in Records use the same list. Typing any weight still works.
+- Saving new weights updates the sets still to do in an open workout. Logged sets and weights you typed stay.
+
+## Swapping a lift
+
+**Busy? Swap** in gym mode, or **••• → Swap exercise**, lists the closest lifts for the same muscle: same movement first, then lifts with history, then different equipment. Each shows its target from your history. Logged sets stay with the first lift and the rest move. A lift with no range of its own takes the range of the one it replaces when both are compound or both are isolation. Lifts for a recovering muscle keep their weight, like planned ones. **Undo** restores the original unless something has been logged or changed since. The program itself does not change. New library lifts should get a movement in `MOVES` in `plus.js`.
+
 ## Per-lift targets and guidance
 
 Every workout exercise now shows its working-set count, current rep range, prescribed RIR and rest timer together. Expand **How to approach this lift** for starting-load guidance, exercise-specific setup/form cues, per-side instructions where relevant, rest adjustments and a progression rule. The same guide is available in the program preview. Existing saved routines and active sessions receive this display guidance without resetting their prescriptions or rewriting any history.
@@ -183,6 +200,7 @@ node tools/test-original-plan.cjs
 node tools/test-field-guide-plan.cjs
 node tools/test-exercise-guidance.cjs
 node tools/test-training-coach.cjs
+node tools/test-gear.cjs
 node tools/test-store.cjs
 node tools/test-health-privacy.cjs
 ```
@@ -206,6 +224,7 @@ node tools/test-progression.cjs
 node tools/test-glass-ui.cjs
 node tools/test-olympus.cjs
 node tools/test-ascent.cjs
+node tools/test-swap-gear-ui.cjs
 ```
 
 The UI test covers legacy saves, switching all three styles, customized routine restoration, reload persistence, preview/start agreement, preserving an active workout, completion, CSV output, and layouts at 320, 390, and 768 pixels. The offline test exercises service-worker installation and starting the complete Field Guide Upper A session without a connection, including its new plan module, targets and optional accessory label.

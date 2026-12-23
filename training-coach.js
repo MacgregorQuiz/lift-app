@@ -201,7 +201,17 @@ const TrainingCoach = (() => {
     const text = normalize(notes).replace(/\bno (?:pain|discomfort)\b/g,'');
     return /\b(pain|painful|hurt|hurts|injur\w*|dizzy|dizziness|failed|failure|struggl\w*|couldn.t finish|could not finish)\b/.test(text);
   }
-  function recommend({entry, sessions = [], beforeId, health, now = Date.now()} = {}) {
+  // `loads` (optional, from Gear) lists what the gym can load. Targets then only use weights on that list.
+  function recommend(args = {}) {
+    const loads = args.loads, t = decide(args);
+    if (!loads || !t.last || args.entry.autoLoadProgression===false || ['manual','equipment-review'].includes(t.status) || isAssistance({notes:t.last.notes})) return t;
+    const off = t.sets.find(s => s.w>0 && !loads.has(s.w));
+    if (!off) return t;
+    const fit = loads.fit(off.w);
+    const note = `${t.note} Your gym’s list has no ${off.w} lb${fit===null?' or lighter. Use something easier today, and check the list':`, so this uses ${fit} lb`}.`;
+    return {...t, note, reason:note, sets:t.sets.map(s => s.w>0 ? {...s,w:loads.fit(s.w)??s.w} : s)};
+  }
+  function decide({entry, sessions = [], beforeId, health, now = Date.now(), loads} = {}) {
     const count=Math.max(1,Math.min(50,Math.floor(Number(entry.sets)||1)));
     const min=Math.max(1,Math.floor(Number(entry.min)||1)), max=Math.max(min,Math.floor(Number(entry.max)||min));
     const history=matchingHistory(sessions,entry,beforeId), last=history[history.length-1]||null, prior=history[history.length-2];
@@ -226,11 +236,15 @@ const TrainingCoach = (() => {
     // About 10% off every set, on the weights this lift's increment can reach. A standard bar can't go under 45 lb.
     const inc=number(entry.inc), top=Math.max(...sets.map(s=>s.w));
     const drop=inc>0?Math.max(1,Math.round(top*.1/inc))*inc:0;
-    const least=eq.equipment==='barbell'&&eq.basis==='total'&&!/\bez\b/i.test(entry.name)?45:.01;
-    const canDrop=drop>0&&sets.every(s=>s.w-drop>=least);
+    const least=eq.equipment==='barbell'&&eq.basis==='total'&&!/\bez(?:[ -]?bar)?\b/i.test(entry.name)?45:.01;
+    const lighter=sets.map(s=>loads?(s.w>0?loads.down(s.w,s.w*.1):null):drop>0&&s.w-drop>=least?round(s.w-drop):null);
+    // With a gym list, a set already at its end stays put while the others move.
+    const canDrop=loads?lighter.some(w=>w!==null):lighter.every(w=>w!==null);
+    // one size for every set, or null when the gym's weights make the steps uneven
+    const same=list=>{const d=list.map((w,i)=>w===null?null:round(Math.abs(w-sets[i].w))).filter(v=>v!==null);return d.every(v=>v===d[0])?d[0]:null};
     const rebuild=(why,status,then)=>canDrop?
-      make(sets.map(s=>({w:round(s.w-drop),r:Math.max(min,s.r)})),`${why} Go ${round(drop)} lb lighter ${then}`,status):
-      make(sets,`${why} ${top>0?(inc>0?'There is no lighter step for this lift, so use an easier variation':'Pick a weight about 10% lighter'):'Use an easier variation or stop a few reps earlier'} and build back up.`,status==='history-stale'?status:'hold');
+      make(sets.map((s,i)=>lighter[i]===null?s:{w:lighter[i],r:Math.max(min,s.r)}),`${why} Go ${same(lighter)===null?'one step':same(lighter)+' lb'} lighter ${then}${lighter.includes(null)?` Set ${lighter.flatMap((w,i)=>w===null?[i+1]:[]).join(', ')} is already at your gym’s lightest, so repeat it or use an easier variation.`:''}`,status):
+      make(sets,`${why} ${top>0?(inc>0||loads?'There is no lighter step for this lift, so use an easier variation':'Pick a weight about 10% lighter'):'Use an easier variation or stop a few reps earlier'} and build back up.`,status==='history-stale'?status:'hold');
     const age=Number(now)-Number(last.date);
     if(!Number.isFinite(age)||age<0)return make(sets,'The last matching workout has an invalid date. Start with a comfortable weight.','history-stale');
     if(age>28*86400000)return rebuild(`It has been ${Math.round(age/604800000)} weeks since this lift.`,'history-stale','than last time, then build back up. Do extra reps if it feels easy.');
@@ -276,9 +290,11 @@ const TrainingCoach = (() => {
     const tight=previous.some(s=>rirOf(s)===1);
     if(tight&&!again&&!capped)return make(sets,'Top of the range, but at about one rep in reserve. Repeat this weight once more before adding load.','hold');
     if(entry.recovering)return make(sets,'Recent direct work is still high. Keep the same load today and reassess next time.','hold');
-    const next=round(weight+increment),unlogged=previous.some(s=>rirOf(s)===null),big=increment>weight*.15;
-    const why=`Last time: ${mixed?'':weight+' lb for '}all ${previous.length} sets at ${max}+ reps${capped?', four visits running':tight?', twice running':unlogged?'':', with at least 2 reps in reserve'}. ${mixed?`Add ${increment} lb to each set`:`Try ${next} lb`}${big?', a big jump for this lift, so expect reps near the bottom of the range':''}.`;
-    return make(sets.map(s=>({w:round(s.w+increment),r:min})),tip(why+(unlogged?' Reps in reserve weren’t logged, so check the first set feels right.':'')+(health&&health.level==='ready'&&recent?' Recovery supports it.':'')),'increase',true);
+    const heavier=sets.map(s=>loads?loads.up(s.w,increment):round(s.w+increment));
+    if(heavier.every(w=>w===null))return make(sets,'Top of the range on the heaviest weight in your gym’s list. Add reps, slow the lowering, or use a harder variation.','hold');
+    const atEnd=heavier.flatMap((w,i)=>w===null?[i+1]:[]),next=Math.min(...heavier.filter(w=>w!==null)),jump=same(heavier),unlogged=previous.some(s=>rirOf(s)===null),big=heavier.some((w,i)=>w!==null&&w-sets[i].w>sets[i].w*.15);
+    const why=`Last time: ${mixed?'':weight+' lb for '}all ${previous.length} sets at ${max}+ reps${capped?', four visits running':tight?', twice running':unlogged?'':', with at least 2 reps in reserve'}. ${mixed?(atEnd.length?`Set${atEnd.length>1?'s':''} ${atEnd.join(', ')} stay${atEnd.length>1?'':'s'} at your gym’s heaviest. Go up one step on the rest`:jump===null?'Go up one step on each set':`Add ${jump} lb to each set`):`Try ${next} lb`}${big?', a big jump for this lift, so expect reps near the bottom of the range':''}.`;
+    return make(heavier.map((w,i)=>w===null?sets[i]:{w,r:min}),tip(why+(unlogged?' Reps in reserve weren’t logged, so check the first set feels right.':'')+(health&&health.level==='ready'&&recent?' Recovery supports it.':'')),'increase',true);
   }
   // A counterweight is assistance. Epley also cannot estimate total resistance
   // from added pounds alone on a bodyweight movement.

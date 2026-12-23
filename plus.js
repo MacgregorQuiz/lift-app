@@ -25,35 +25,74 @@ function mkEntry(x,W,previous){const minimalist=W.program?.startsWith('minimalis
  if(previous&&!!previous.compound!==!!x.compound)delete inherited.restSeconds;
  const selected=WorkoutPlan.prescription(x);if(previous)delete selected.optionalAccessory;
  const prescription={...(minimalist||original?{rirMin:1,rirMax:original?3:2,restSeconds:x.compound?120:90}:{}),...inherited,...selected};
- const ex={...x,sets:previous?.sets.length||x.sets||3,min:x.min||(x.compound?6:10),max:x.max||(minimalist?(x.compound?12:20):(x.compound?10:15)),inc:x.inc||5};const t=target(ex,W.id);
- return{...TrainingCoach.equipment(x),...prescription,notes:'',plannedSetCount:t.sets.length,exId:uid(),name:x.name,muscle:x.muscle,compound:!!x.compound,min:ex.min,max:ex.max,inc:ex.inc,sets:t.sets.map(s=>({w:s.w,r:s.r,rir:'',done:false}))}}
-function exPicker(title,onPick,muscle){let mu=muscle||'';openSheet(`<h3>${esc(title)}</h3><input id="exQ" placeholder="Search exercises" autocomplete="off" style="width:100%;margin-top:10px"><div class="chips" id="exM"></div><div id="exL" class="plist"></div>`);
+ const alike=previous&&!x.min&&!x.max&&!!previous.compound===!!x.compound?previous:null;
+ // a lift added or swapped in respects muscle recovery, like the planned ones
+ const recovering=W!==editSess&&((!!previous?.recovering&&previous.muscle===x.muscle)||!!Recovery.recovering(Recovery.fatigue(Date.now(),W.id)[x.muscle]));
+ const ex={...x,recovering,sets:previous?.sets.length||x.sets||3,min:x.min||alike?.min||(x.compound?6:10),max:x.max||alike?.max||(minimalist?(x.compound?12:20):(x.compound?10:15)),inc:x.inc||5};const t=target(ex,W.id);
+ return{...TrainingCoach.equipment(x),...prescription,...(recovering?{recovering}:{}),notes:'',plannedSetCount:t.sets.length,exId:uid(),name:x.name,muscle:x.muscle,compound:!!x.compound,min:ex.min,max:ex.max,inc:ex.inc,sets:t.sets.map(s=>({w:s.w,r:s.r,rir:'',done:false}))}}
+// lead = {html, best:[{x,html}], skip, run(button)}: extra rows above the library, shown until you search or change muscle
+function exPicker(title,onPick,muscle,lead){let mu=muscle||'';openSheet(`<h3>${esc(title)}</h3>${lead?.html||''}<input id="exQ" placeholder="Search exercises" autocomplete="off" style="width:100%;margin-top:10px"><div class="chips" id="exM"></div><div id="exL" class="plist"></div>`);
  const draw=()=>{const q=norm($('#exQ').value);$('#exM').innerHTML=['',...MUSCLES].map(m=>`<button class="pill ${m===mu?'on':''}" data-mu="${m}">${m||'All'}</button>`).join('');
-  const all=exAll();const L=all.filter(x=>(!mu||x.muscle===mu)&&(!q||norm(x.name).includes(q))).sort((a,b)=>(b.mine||0)-(a.mine||0)||a.name.localeCompare(b.name));
+  const all=exAll();const best=lead&&!q&&mu===muscle?lead.best:[],shown=new Set(best.length?[...best.map(b=>norm(b.x.name)),lead.skip]:[]);const L=all.filter(x=>!shown.has(norm(x.name))&&(!mu||x.muscle===mu)&&(!q||norm(x.name).includes(q))).sort((a,b)=>(b.mine||0)-(a.mine||0)||a.name.localeCompare(b.name));
   const exact=all.some(x=>norm(x.name)===q);
-  $('#exL').innerHTML=(q&&!exact?`<button class="prow" data-new="1"><b>Add “${esc($('#exQ').value.trim())}”</b><small>New ${mu||'Chest'} exercise · pick a muscle above first</small></button>`:'')+L.slice(0,60).map(x=>{const h=hist(x);const l=h[h.length-1];return`<button class="prow" data-n="${esc(TrainingCoach.key(x))}"><b>${esc(x.name)}</b><small>${x.muscle} · ${esc(equipmentLabel(x))}${x.compound?' · compound':''}${l?' · last '+l.sets.map(s=>s.w+'×'+s.r).slice(0,3).join(', '):''}</small></button>`}).join('')||'<div class="mu sm" style="padding:14px 0">Nothing matches. Type a name to add your own.</div>'};
+  $('#exL').innerHTML=(q&&!exact?`<button class="prow" data-new="1"><b>Add “${esc($('#exQ').value.trim())}”</b><small>New ${mu||'Chest'} exercise · pick a muscle above first</small></button>`:'')+(best.length?`<div class="k pick-h">Closest matches</div>${best.map(b=>`<button class="prow" data-n="${esc(TrainingCoach.key(b.x))}">${b.html}</button>`).join('')}<div class="k pick-h">More for ${esc(mu.toLowerCase())}</div>`:'')+L.slice(0,60).map(x=>{const h=hist(x);const l=h[h.length-1];return`<button class="prow" data-n="${esc(TrainingCoach.key(x))}"><b>${esc(x.name)}</b><small>${x.muscle} · ${esc(equipmentLabel(x))}${x.compound?' · compound':''}${l?' · last '+l.sets.map(s=>s.w+'×'+s.r).slice(0,3).join(', '):''}</small></button>`}).join('')||'<div class="mu sm" style="padding:14px 0">Nothing matches. Type a name to add your own.</div>'};
  draw();$('#exQ').oninput=draw;const on=$('#exM .on');if(on&&mu)on.scrollIntoView({inline:'center',block:'nearest'});
- $('#sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.mu!==undefined){mu=b.dataset.mu;return draw()}
+ $('#sheet').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(lead?.run(b))return;if(b.dataset.mu!==undefined){mu=b.dataset.mu;return draw()}
   let x=null;if(b.dataset.new){const n=$('#exQ').value.trim();const m=mu||'Chest';x={name:n,muscle:m,compound:false,inc:smallInc(m)?2.5:5}}else if(b.dataset.n)x=exAll().find(q=>TrainingCoach.key(q)===b.dataset.n);
   if(x){closeSheet();onPick(x)}}}
+// ===== swapping a lift =====
+const Swap=(()=>{
+ // [movement, detail]: how a lift moves, read from its name. Unknown lifts still match on muscle.
+ const MOVES=[[/rear.?delt|reverse (fly|pec)|face pull/,'rear delt'],[/overhead press|shoulder press|arnold|military/,'overhead press'],[/upright row/,'upright row'],[/lateral raise/,'lateral raise'],[/front raise/,'front raise'],
+  [/close.?grip bench|triceps dip/,'triceps press'],[/pushdown|press.?down|triceps ext|skull/,'triceps extension'],[/incline.*press|incline bench/,'chest press','incline'],[/bench|chest press|push.?up|flat.*press|\bdips?\b/,'chest press','flat'],[/fly|pec deck|crossover/,'fly'],
+  [/straight.?arm/,'pullover'],[/pull.?down|pull.?up|chin.?up/,'vertical pull'],[/\brow\b/,'row'],[/romanian|\brdl\b|stiff.?leg|good morning|deadlift|rack pull/,'hinge'],[/back extension/,'hinge','light'],
+  [/leg curl|hamstring curl|nordic/,'leg curl'],[/leg extension/,'leg extension'],[/leg press|hack|smith squat/,'squat','machine'],[/split squat|lunge|step.?up/,'squat','one leg'],[/squat/,'squat','free'],[/hip thrust|glute bridge/,'hip thrust'],[/kickback|abduction/,'glute isolation'],
+  [/calf/,'calf raise'],[/curl/,'curl'],[/crunch|leg raise|ab wheel/,'trunk curl'],[/plank|pallof|carry|twist/,'brace']];
+ const move=name=>{const m=MOVES.find(([re])=>re.test(norm(name)));return m?[m[1],m[2]]:[null]};
+ // closest replacements for the same muscle: same movement first, then lifts you have done, then other equipment
+ function rank(e,W,n=5){
+  const used=new Set(W.entries.map(q=>norm(q.name))), [family,detail]=move(e.name), kit=TrainingCoach.equipment(e).equipment, byName=new Map();
+  for(const x of exAll()){
+   const name=norm(x.name);if(x.muscle!==e.muscle||used.has(name))continue;
+   const last=hist(x,W.id).at(-1), [f,d]=move(x.name), same=!!family&&f===family, own=TrainingCoach.equipment(x).equipment;
+   let v=(same?60+(d===detail?8:0):0)+(!!x.compound===!!e.compound?15:0)+(own!==kit&&own!=='unknown'?6:0);
+   if(last)v+=Date.now()-last.date<90*dayMs?20:10;
+   const o=byName.get(name);if(!o||v>o.v||(v===o.v&&(last?.date||0)>(o.last?.date||0)))byName.set(name,{x,v,last,same});
+  }
+  return[...byName.values()].sort((a,b)=>b.v-a.v||a.x.name.localeCompare(b.x.name)).slice(0,n);
+ }
+ const canLater=(W,ei)=>W===S.active&&S.settings.gymMode!==false&&W.entries.some((q,i)=>i!==ei&&q.sets.some(s=>!s.done));
+ function open(W,ei){
+  const e=W.entries[ei], remaining=e.sets.filter(s=>!s.done), logged=e.sets.length-remaining.length;
+  if(!remaining.length)return toast('All sets logged. Use + Exercise for another lift.');
+  const best=rank(e,W).map(c=>{const q=mkEntry(c.x,W,{...e,sets:remaining}), known=q.sets.some(s=>s.w!==''&&s.w!=null);
+   return{x:c.x,html:`<b>${esc(c.x.name)}</b><small class="pick-t">${known?esc(TrainingDay.setText(q,q.sets)):`${q.sets.length} × ${q.min}–${q.max} · new, start light`}</small><small>${[c.same?'Same movement':'',TrainingCoach.equipment(c.x).equipment==='unknown'?'':esc(equipmentLabel(c.x)),c.last?'last '+fmtD(c.last.date):''].filter(Boolean).join(' · ')}</small>`}});
+  const later=canLater(W,ei);
+  exPicker('Swap '+e.name,x=>take(W,e,x),e.muscle,{best,skip:norm(e.name),
+   html:`<p class="mu sm">${logged?`Your ${logged} logged set${logged===1?' stays':'s stay'}. The other ${remaining.length} move${remaining.length===1?'s':''} to the lift you pick. `:''}For today only; your program stays the same.</p>${later?'<button type="button" class="swap-later" id="swLater"><b>Do it later instead</b><small>Go to the next lift and come back to this one</small></button>':''}`,
+   run:b=>{if(b.id!=='swLater')return false;closeSheet();if(W===S.active)Gym.later();return true}});
+ }
+ function take(W,e,x){
+  const here=()=>W===(editSess||S.active), show=i=>{if(W===S.active){Gym.focus(i);save()}nameNext();if(view!=='workout')return;reWorkout();if(W===S.active&&S.settings.gymMode!==false)scrollTo(0,0)};
+  const ei=W.entries.indexOf(e);if(!here()||ei<0){toast('This workout has changed. Try the swap again.');return view==='workout'&&reWorkout()}
+  const all=e.sets, logged=all.filter(s=>s.done), next=mkEntry(x,W,{...e,sets:all.filter(s=>!s.done)}), kept=[...logged], setup=TrainingCoach.key(e);
+  if(logged.length){e.sets=logged;W.entries.splice(ei+1,0,next)}else W.entries[ei]=next;
+  show(W.entries.indexOf(next));
+  toast(`Swapped to ${x.name}`,{label:'Undo',run:()=>{
+   const at=here()?W.entries.indexOf(next):-1;
+   // anything logged or changed since then is kept
+   if(at<0||next.sets.some(s=>s.done)||(kept.length&&(!W.entries.includes(e)||TrainingCoach.key(e)!==setup||e.sets.length!==kept.length||e.sets.some((s,i)=>s!==kept[i]))))return toast('This workout has changed, so the swap was kept');
+   if(logged.length){W.entries.splice(at,1);e.sets=all}else W.entries[at]=e;
+   show(W.entries.indexOf(e))}});
+ }
+ return{open,rank,move};
+})();
 function exMenu(W,ei){const e=W.entries[ei];openSheet(`<h3>${esc(e.name)}</h3><div class="mu sm">${e.muscle||''}</div><div class="plist" style="max-height:none">
  <button class="prow" data-a="swap"><b>Swap exercise</b><small>Machine taken or want a different ${esc((e.muscle||'').toLowerCase())} move</small></button>
  <button class="prow" data-a="up"><b>Move up</b><small>Do it earlier</small></button><button class="prow" data-a="down"><b>Move down</b><small>Do it later</small></button>
  <button class="prow" data-a="rm"><b style="color:var(--bad)">Skip today</b><small>Remove from this workout only; your program is unchanged</small></button></div>`);
  $('#sheet').onclick=ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
-  if(a==='swap'){
-   const remaining=e.sets.filter(s=>!s.done), logged=e.sets.filter(s=>s.done);
-   if(!remaining.length)return toast('All sets logged. Use + Exercise for another lift.');
-   return exPicker('Swap '+e.name,x=>{
-    const replacement=mkEntry(x,W,{...e,sets:remaining});
-    if(logged.length){
-     e.sets=logged;
-     W.entries.splice(ei+1,0,replacement);
-    }else W.entries[ei]=replacement;
-    if(W===S.active){Gym.reset();save()}
-    reWorkout()
-   },e.muscle)
-  }
+  if(a==='swap')return Swap.open(W,ei);
   if(a==='rm'){if(e.sets.some(s=>s.done)&&!confirm('This exercise has logged sets. Remove it?'))return;W.entries.splice(ei,1)}
   const j=a==='up'?ei-1:a==='down'?ei+1:-1;if(j>=0&&j<W.entries.length)[W.entries[ei],W.entries[j]]=[W.entries[j],W.entries[ei]];
   if(W===S.active)save();closeSheet();reWorkout()}}

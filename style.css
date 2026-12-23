@@ -687,3 +687,10 @@ html.solid header::before{-webkit-backdrop-filter:none;backdrop-filter:none;back
 .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}.swatches button{display:grid;justify-items:center;gap:6px;padding:9px 2px;font-size:13px}.swatches i{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,240,212,.3)}.swatches .on{border-color:var(--ac);color:var(--ac)}
 .god.me{object-fit:contain}.quote-go{display:block;width:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none;text-align:inherit;font:inherit;color:inherit}.quote-go:active{transform:none}
 @media(max-width:350px){.stage-acts button{font-size:13px}.lockrow{grid-template-columns:66px minmax(0,1fr) 54px}}
+/* your gym's weights */
+.gw-h{font:700 17px/1.3 var(--disp);margin:20px 0 8px}.gw-fill{gap:6px;margin-bottom:10px}
+.gw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}.gw{min-height:44px;padding:0 4px;font-variant-numeric:tabular-nums}
+.gw-add{margin-top:8px}.gw-add input{flex:1;min-width:0}.gw-two{grid-template-columns:1fr 1fr}
+.gw-mc{padding:8px 0;border-top:1px solid var(--line);gap:12px}.gw-mc small{display:block;font-size:13.5px}
+.pick-h{margin:14px 0 2px}.prow small.pick-t{color:var(--ac);font-weight:600}
+.swap-later{display:block;width:100%;text-align:left;padding:10px 14px;margin-top:10px;height:auto}.swap-later b{display:block;font-size:15px}.swap-later small{color:var(--mu);font-size:13.5px;font-weight:400}

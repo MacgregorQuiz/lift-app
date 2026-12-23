@@ -46,7 +46,7 @@ const Gym=(()=>{
   <div id="gmTimerSlot"></div><div class="gm-dots">${x.entries.map((q,i)=>`<button data-gx="${i}" class="${i===ei?'on':''} ${q.optionalAccessory?'opt':''} ${q.sets.every(z=>z.done)?'done':q.sets.some(z=>z.done)?'part':''}" aria-label="${esc(q.name)}${q.optionalAccessory?' (optional)':''}"></button>`).join('')}</div></div>
   ${x.recoverySkipped&&!d?`<div class="gm-note">Skipped for recovery today: ${esc(x.recoverySkipped.join(', '))}. Add ${x.recoverySkipped.length>1?'them':'it'} back with + Exercise if you feel good.</div>`:''}
   ${rdy.lvl==='light'&&!d?`<div class="gm-note bad">Go lighter today: keep the weights, stop two reps short.</div>`:''}
-  <div class="card gm-card ${shown===null||shown===ei?'':ei>shown?'next':'prev'}"><div class="row sp"><span class="k">Exercise ${ei+1} of ${x.entries.length}</span><span class="row"><button class="mini" data-ghist="1">History</button><button class="mini" data-gplates="1">Plates</button><button class="mini" data-gmenu="1" aria-label="Exercise options">•••</button></span></div>
+  <div class="card gm-card ${shown===null||shown===ei?'':ei>shown?'next':'prev'}"><div class="row sp"><span class="k">Exercise ${ei+1} of ${x.entries.length}</span><span class="row"><button class="mini" data-ghist="1">History</button><button class="mini" data-gplates="1">${GymSetup.label(e)}</button><button class="mini" data-gmenu="1" aria-label="Exercise options">•••</button></span></div>
   <h2 class="gm-name">${esc(e.name)}</h2>${liftTargetHTML(e)}
   ${equipmentControl(e,ei)}
   <div class="gm-last">${lastFor?`Last time, set ${si+1} · <b>${esc(TrainingDay.setText(e,[lastFor]))}</b>`:''}
@@ -61,12 +61,12 @@ const Gym=(()=>{
   ${allDone?`<button class="big" id="gmFinish">All sets done · Finish workout</button>`:s.done?`<button class="big gm-alt" id="gmLog">Update set ${si+1}</button>`:`<button class="big" id="gmLog">Log set ${si+1}</button>`}
   ${s.done?`<button class="gm-undo" id="gmUndo">Set ${si+1} wasn’t done? Un-log it</button>`:''}
   ${exDone&&nxt&&!allDone?`<button class="gm-next" data-gx="${nx}">Next: ${esc(nxt.name)} ›</button>`:nxt&&!allDone?`<div class="mu sm gm-up">Up next: ${esc(nxt.name)}</div>`:''}
-  <div class="row gm-links">${nxt&&!exDone?'<button id="gmBusy">Station busy?</button>':''}<button data-ai-insights="1" data-lift="${ei}">Ask AI coach</button><a class="gm-form" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.name+' proper form')}" target="_blank" rel="noopener">▶ Watch form</a></div>
+  <div class="row gm-links">${exDone?'':'<button id="gmBusy">Busy? Swap</button>'}<button data-ai-insights="1" data-lift="${ei}">Ask AI coach</button><a class="gm-form" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.name+' proper form')}" target="_blank" rel="noopener">▶ Watch form</a></div>
   <details class="gm-more"><summary>How to approach this lift</summary>${liftGuideHTML(e)}</details>
   <textarea class="note" id="gmNote" placeholder="Notes (seat height, grip, how it felt…)">${esc(e.notes||'')}</textarea></div>
   <div class="row" style="margin-top:4px"><button id="gmPrev" style="flex:1" ${ei===0?'disabled':''}>‹ Prev</button><button id="gmAddEx" style="flex:1">+ Exercise</button><button id="gmNext" style="flex:1" ${ei>=x.entries.length-1?'disabled':''}>Next ›</button></div>
   <button id="gmList" class="gm-link">List view</button><button class="danger" id="discard" style="width:100%;margin-top:6px">Discard workout</button>`;
-  $('#gmTimerSlot').appendChild($('#timer'));
+  $('#gmTimerSlot').appendChild($('#timer'));nameNext();
   // redraws start from the last drawn state, so the bar grows and only a change of lift slides
   shown=ei;just=null;if(barAt!==pct){barAt=pct;requestAnimationFrame(()=>{const b=$('.gm-bar i');if(b)b.style.width=pct+'%'})}
   bind()}
@@ -77,7 +77,7 @@ const Gym=(()=>{
   $('#gmAddEx').onclick=()=>exPicker('Add exercise',q=>{x.entries.push(mkEntry(q,x));ei=x.entries.length-1;si=null;save();render()});
   if(!x.entries.length)return;const e=x.entries[ei];
   const sync=ev=>{const s=e.sets[si];if(ev.target.id==='gmW'){if(!Object.hasOwn(s,'fromWeight'))s.fromWeight=s.w;s.w=ev.target.value===''?'':+ev.target.value}
-   else s.r=ev.target.value===''?'':+ev.target.value;save();if(ev.target.id==='gmW')redrawWarm(x,ei)};
+   else s.r=ev.target.value===''?'':+ev.target.value;save();nameNext();if(ev.target.id==='gmW')redrawWarm(x,ei)};
   $('#gmW').oninput=$('#gmR').oninput=sync;
   $('#gmNote').oninput=ev=>{e.notes=ev.target.value;save()};
   if($('#gmPrev'))$('#gmPrev').onclick=()=>{ei=Math.max(0,ei-1);si=null;render();scrollTo(0,0)};
@@ -86,21 +86,16 @@ const Gym=(()=>{
   if($('#gmLog'))$('#gmLog').onclick=()=>logSet();
   if($('#gmUndo'))$('#gmUndo').onclick=()=>{const s=e.sets[si];s.done=false;releaseTimer(s);save();render()};
   V.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const s=e.sets[si];
-   if(b.id==='gmBusy'){
-    const next=nextOpen(x,ei+1);
-    if(next<0||next===ei)return;
-    ei=next;si=null;render();scrollTo(0,0);
-    return toast('Moved on. We’ll come back to '+e.name+'.')
-   }
+   if(b.id==='gmBusy')return Swap.open(x,ei);
    if(b.dataset.gx!==undefined){ei=+b.dataset.gx;si=null;render();return scrollTo(0,0)}
    if(b.dataset.gs!==undefined){si=+b.dataset.gs;return render()}
    if(b.dataset.gadd){const l=e.sets[e.sets.length-1]||{w:'',r:e.min};e.sets.push({w:l.w,r:l.r,rir:'',done:false});si=e.sets.length-1;save();return render()}
-   if(b.dataset.gw){if(!Object.hasOwn(s,'fromWeight'))s.fromWeight=s.w;s.w=Math.max(0,r1((+s.w||0)+ +b.dataset.gw*(e.inc||5)));save();$('#gmW').value=s.w;return redrawWarm(x,ei)}
-   if(b.dataset.gr){s.r=Math.max(0,(+s.r||0)+ +b.dataset.gr);save();$('#gmR').value=s.r;return}
+   if(b.dataset.gw){if(!Object.hasOwn(s,'fromWeight'))s.fromWeight=s.w;s.w=stepWeight(e,s.w,+b.dataset.gw);save();nameNext();$('#gmW').value=s.w;return redrawWarm(x,ei)}
+   if(b.dataset.gr){s.r=Math.max(0,(+s.r||0)+ +b.dataset.gr);save();nameNext();$('#gmR').value=s.r;return}
    if(b.dataset.grir!==undefined){s.rir=String(s.rir)===b.dataset.grir?'':b.dataset.grir;save();V.querySelectorAll('[data-grir]').forEach(q=>q.classList.toggle('on',String(s.rir)===q.dataset.grir));return}
    if(b.dataset.equipment!==undefined)return equipmentSheet(x,ei);
    if(b.dataset.ghist)return WLog.sheet(e);
-   if(b.dataset.gplates){return plateSheet(e.name,+s.w||0,TrainingCoach.equipment(e))}
+   if(b.dataset.gplates){return GymSetup.open(e,+s.w||0)}
    if(b.dataset.gmenu)return exMenu(x,ei)}}
  function logSet(){audio();const x=W(),e=x.entries[ei],s=e.sets[si];if(!Number.isInteger(+s.r)||+s.r<=0){toast('Enter your reps first');return $('#gmR').focus()}
   if(!Number.isFinite(+s.w)||+s.w<0){toast('Check your weight');return $('#gmW').focus()}
@@ -120,7 +115,9 @@ const Gym=(()=>{
   render()}
  // timer label shows what's coming
  function timerLabel(){const x=W();if(!x||!x.entries.length)return'';const n=nextOpen(x,ei||0);if(n<0)return'Last set done';const e=x.entries[n],i=e.sets.findIndex(q=>!q.done),s=e.sets[i];return`Next: ${n===ei?'set '+(i+1):e.name}${s&&s.w!==''?' · '+s.w+' lb × '+s.r:''}`}
- return{render,onTick,timerLabel,unlock,reset:()=>{ei=null;si=null;shown=null;barAt=0;just=null},audio}
+ // leave this lift for now; the workout returns to it once the others are done
+ function later(){const x=W(),e=x?.entries[ei],next=x?nextOpen(x,ei+1):-1;if(!e||next<0||next===ei)return;ei=next;si=null;render();scrollTo(0,0);toast('Moved on. We’ll come back to '+e.name+'.')}
+ return{later,focus:i=>{ei=i;si=null},render,onTick,timerLabel,unlock,reset:()=>{ei=null;si=null;shown=null;barAt=0;just=null},audio}
 })();
 // shared finish (list view and gym mode)
 function discardWorkout(){S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today');toast('Workout cancelled. Nothing was saved.')}
