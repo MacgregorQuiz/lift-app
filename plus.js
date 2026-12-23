@@ -164,8 +164,8 @@ function coach(){const t=ymd(),g=S.goals,out=[],hr=new Date().getHours();const a
  if(h7.length>=4&&hb){const p=(avg(h7)-hb.mu)/hb.mu*100;if(p<=-8)add('Recovery','var(--bad)',`HRV is trending ${Math.abs(Math.round(p))}% under baseline`,'A week-long dip usually means sleep, stress or volume is piling up. Protect sleep and don’t add sets this week.','vitals');else if(p>=8)add('Recovery','var(--good)',`HRV is running ${Math.round(p)}% above baseline`,'This is one recovery signal. Increase a load only when matching workout history supports it and you feel ready.','vitals')}
  // fuel
  const ft=foodTot(t),anyFood=[0,1,2,3].some(i=>foodDay(addDays(t,-i)).length),remP=Math.round(g.protein-ft.p),remK=Math.round(g.kcal-ft.k);
- if(!anyFood)add('Fuel','#ff9f0a','Start logging what you eat','Tap Log food and just say it: “chicken burrito bowl, large, with guac”. Lift estimates calories and protein so your targets mean something.','food');
- else if(remP>5){const meals=hr<11?3:hr<15?2:1;add('Fuel','#ff9f0a',`${remP} g of protein to go`,hr>=19?`That’s roughly a chicken breast plus a shake before bed.${remK>300?' You also have '+fmtN(remK)+' kcal left.':''}`:`About ${Math.round(remP/meals)} g at each of your next ${meals} meal${meals>1?'s':''}.${remK>300?' '+fmtN(remK)+' kcal left for the day.':''}`,'food')}
+ if(!anyFood)add('Fuel','var(--orange)','Start logging what you eat','Tap Log food and just say it: “chicken burrito bowl, large, with guac”. Lift estimates calories and protein so your targets mean something.','food');
+ else if(remP>5){const meals=hr<11?3:hr<15?2:1;add('Fuel','var(--orange)',`${remP} g of protein to go`,hr>=19?`That’s roughly a chicken breast plus a shake before bed.${remK>300?' You also have '+fmtN(remK)+' kcal left.':''}`:`About ${Math.round(remP/meals)} g at each of your next ${meals} meal${meals>1?'s':''}.${remK>300?' '+fmtN(remK)+' kcal left for the day.':''}`,'food')}
  else add('Fuel','var(--good)','Protein goal hit',remK>300?`${fmtN(remK)} kcal still to eat if you want to stay on the gain target.`:'Calories are on target too.','food');
  // body trend
  const rate=weeklyRate();if(rate!==null&&(rate<g.gainLo||rate>g.gainHi))add('Body','var(--ac)',`Weight is moving ${rate>=0?'+':''}${r1(rate)} lb a week`,rateTip(rate),'body');
@@ -176,7 +176,7 @@ function coach(){const t=ymd(),g=S.goals,out=[],hr=new Date().getHours();const a
  // screen time
  const sc=scrDays(7).filter(q=>q.x);if(sc.length>=3&&avg(sc.map(q=>q.x.min))>g.screen*1.15){const top=(sc[sc.length-1].x.top||[])[0];add('Focus','var(--purple)',`Screen time is averaging ${hm(avg(sc.map(q=>q.x.min))/60)}`,`Your limit is ${hm(g.screen/60)}.${top?' Biggest lately: '+top.n+'.':''} Late screens also push your bedtime back.`,'vitals')}
  // plateaus
- const stl=exerciseVariants().filter(stalled).map(e=>e.name);if(stl.length>=2)add('Program','var(--warn)',`Plateau on ${stl.slice(0,2).join(' and ')}${stl.length>2?' +'+(stl.length-2):''}`,'Total reps have stayed flat or fallen across four comparable sessions. Check rest and effort before changing the plan.','progress');
+ const stl=exerciseVariants().filter(stalled).map(e=>e.name);if(stl.length>=2)add('Program','var(--warn)',`Plateau on ${stl.slice(0,2).join(' and ')}${stl.length>2?' +'+(stl.length-2):''}`,'Total reps have stayed flat or fallen across four comparable sessions. Their next targets adjust to get them moving again.','progress');
  // health sync freshness
  if(H.updated){const age=(Date.now()-new Date(H.updated).getTime())/36e5;if(age>30)add('Sync','var(--mu)',`Health data is ${Math.round(age/24)||1} day${age>=36?'s':''} old`,'Recovery and sleep are based on the last sync. Open your Health sync shortcut with the phone unlocked to refresh it.','vitals')}
  return out}
@@ -202,7 +202,7 @@ function logFood(e){const d=ymd();(S.food[d]=S.food[d]||[]).push({t:Date.now(),.
 function foodSheet(done){const fin=()=>{closeSheet();(done||render)()};let photo=null,msgs=[],res=null,busy=false;
  openSheet(`<h3>Log food</h3>${S.favs.length?`<div class="k" style="margin-top:10px">Log again</div><div class="chips">${S.favs.map((x,i)=>`<button class="pill" data-fav="${i}">${esc(x.label)} <span class="mu">${fmtN(x.k)}</span></button>`).join('')}</div>`:''}
  <textarea id="fdT" placeholder="Say what you ate and roughly how much. e.g. chicken burrito bowl with rice, beans and guac, large; plus a Coke Zero" style="margin-top:12px;min-height:88px"></textarea>
- <div id="fdP"></div><div class="row" style="margin-top:8px"><label class="fbtn"><input type="file" id="fdF" accept="image/*" hidden>Add photo</label><button id="fdGo" style="flex:1;background:var(--ac);color:#00231a;border:0;font-weight:800">Estimate</button></div>
+ <div id="fdP"></div><div class="row" style="margin-top:8px"><label class="fbtn"><input type="file" id="fdF" accept="image/*" hidden>Add photo</label><button id="fdGo" style="flex:1;background:var(--ac);color:var(--on-ac);border:0;font-weight:800">Estimate</button></div>
  <div id="fdO"></div>
  <div class="k" style="margin-top:18px">Quick add</div><div class="qa" style="margin-top:6px"><button data-qa="meal">Meal +75 g</button><button data-qa="shake">Shake +30 g</button></div>
  <div class="f" style="grid-template-columns:1fr 1fr auto;align-items:end"><label>Protein g<input id="cP" type="number" inputmode="numeric" placeholder="0"></label><label>kcal<input id="cK" type="number" inputmode="numeric" placeholder="0"></label><button id="cAdd">Add</button></div>`);
@@ -236,8 +236,11 @@ function fuelHTML(d){const g=S.goals,ft=foodTot(d),L=foodDay(d);const bar=(l,v,m
  return`<h2>Fuel</h2><div class="card" id="fuel">${bar('Protein',ft.p,g.protein,' g')}${bar('Calories',ft.k,g.kcal,'','var(--strain)')}
  ${ft.c||ft.f?`<div class="row mu sm" style="margin-top:10px;gap:16px"><span>Carbs <b style="color:var(--tx)">${Math.round(ft.c)} g</b></span><span>Fat <b style="color:var(--tx)">${Math.round(ft.f)} g</b></span></div>`:''}
  ${L.length?`<div style="margin-top:10px">${L.map((x,i)=>`<div class="kv"><span>${esc(x.label||'Food')}</span><span class="num" style="white-space:nowrap">${fmtN(x.k||0)} kcal · ${Math.round(x.p||0)} g <button class="mini danger" data-fdel="${i}" aria-label="Remove">✕</button></span></div>`).join('')}</div>`:'<div class="mu sm" style="margin-top:10px">Nothing logged yet today.</div>'}
- <button class="big" id="fLog" style="margin-top:12px">Log food</button></div>`}
-function bindFuel(re){const d=ymd();$('#fLog').onclick=()=>foodSheet(re);document.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{foodDay(d).splice(+b.dataset.fdel,1);if(!foodDay(d).length)delete S.food[d];save();re()})}
+ <button class="big gm-alt" id="fLog" style="margin-top:12px">Log food</button></div>`}
+// rows are matched to the item they were drawn from, because the list can change underneath them
+function bindFuel(re){const d=ymd(),shown=[...foodDay(d)];$('#fLog').onclick=()=>foodSheet(re);document.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{const gone=shown[b.dataset.fdel],i=foodDay(d).indexOf(gone);if(i<0){re();return toast('Your food list had changed. Try again.')}
+  foodDay(d).splice(i,1);if(!foodDay(d).length)delete S.food[d];save();re();
+  toast((gone.label||'Food')+' removed',{label:'Undo',run:()=>{(S.food[d]=S.food[d]||[]).splice(i,0,gone);save();if(view==='today')re()}})})}
 
 // ===== plain-language explanations: every score says what it is, how it's built and what to do with it =====
 function explain(k,D){const g=S.goals,t=ymd();let d=D;if(!d){d=t;for(let i=0;i<4;i++){const x=addDays(t,-i);if(recovery(x)||sleepRec(x).hours!==null){d=x;break}}}
@@ -319,8 +322,8 @@ function screenSheet(done){const fin=()=>{closeSheet();(done||render)()};let fou
 
 // ---- boot (kept last so every script has loaded) ----
 Object.assign(window.LIFT,{screenHTML,aiJSON,buildICS,explain,coach,actsOn,exAll,aiFood});
-document.querySelectorAll('nav button').forEach(b=>b.disabled=true);$('#view').innerHTML='<div class="card mu">Restoring your saved workouts…</div>';
-Store.init({get:()=>S,cloudGet:sanitizedCloudState,adopt,onStatus}).then(()=>{storageReady=true;document.querySelectorAll('nav button').forEach(b=>b.disabled=false);render();loadHealth()});
+document.querySelectorAll('nav button,#quick').forEach(b=>b.disabled=true);$('#view').innerHTML='<div class="card mu">Restoring your saved workouts…</div>';
+Store.init({get:()=>S,cloudGet:sanitizedCloudState,adopt,onStatus}).then(()=>{storageReady=true;document.querySelectorAll('nav button,#quick').forEach(b=>b.disabled=false);render();resumeTimer();loadHealth()});
 setInterval(()=>{if(document.visibilityState==='visible'){refreshTrainingDay();loadHealth()}},60e3);
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>setInterval(()=>r.update().catch(()=>{}),30*60e3)).catch(()=>{})}
 

@@ -24,5 +24,26 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.match(await p.getAttribute('.gm-form','href'),/youtube\.com\/results\?search_query=/);
  const n=await p.evaluate(()=>LIFT.S.active.entries[0].sets.length);for(let i=0;i<n;i++)await p.click('#gmLog');
  await p.click('#fin');await p.waitForSelector('#sdone');assert.match(await p.textContent('.sum-cmp'),/stronger/);
- assert.deepEqual(errs,[]);console.log('PASS: weekly review, day-late readiness, quiet sync card, workout comparison, form link');
+ // the review measures a week against the program, and warm-ups cover each newly trained muscle
+ const plan=await p.evaluate(()=>{const S=LIFT.S;WorkoutPlan.switchTo(S,'field4',TEMPLATES.field4);S.active=null;S.plan.length='full';
+  const ws=addDays(ymd(weekStart()),-7);for(let i=0;i<7;i++)S.food[addDays(ws,i)]=[{t:1,label:'x',k:2800,p:300}];
+  const log=(cut,edit=()=>{})=>{S.sessions=[];S.days.forEach((d,i)=>{S.active=null;startWorkout(d);const w=S.active,at=new Date(addDays(ws,[0,1,3,5][i])+'T18:00').getTime();S.active=null;
+    w.date=at;w.end=at+36e5;w.entries=w.entries.filter(e=>!e.optionalAccessory&&e.name!==cut);w.entries.forEach(e=>e.sets.forEach(s=>Object.assign(s,{w:50,r:e.min,rir:'2',done:true})));edit(w);S.sessions.push(w)});MEMO.clear();const w=Review.week(1);w.sleepN=0;return Review.focus(w)};
+  const full=log(),missed=log('Leg press'),foreign=log('Leg press',w=>delete w.asked);
+  S.sessions=[];S.plan.length='30';const short=log();S.plan.length='full';MEMO.clear();const wk=Review.week(1);wk.sleepN=0;const later=Review.focus(wk);S.active=null;
+  const W={entries:['Leg press','Romanian deadlift','Goblet squat','Preacher curl'].map((name,i)=>({name,compound:i<3,muscle:['Quads','Hamstrings','Quads','Biceps'][i],equipment:'machine',basis:'stack',inc:5,min:8,max:12,sets:[{w:100,r:8,done:false}]}))};
+  const kinds=list=>W.entries.map((_,i)=>warmKind(W,i,list));const before=kinds(true);W.entries[0].sets[0].done=true;const after=kinds(false);
+  const t={sets:[{w:100,r:8}]};
+  const tx=(e,st)=>warmups(e,st,'full').replace(/<[^>]*>/g,'');const lift=W.entries[1];lift.sets[0].w=60;const today60=tx(lift,t);
+  const helped=tx(lift,{...t,status:'manual'}),noted=tx(lift,{...t,last:{notes:'80 lb assistance'}}),bar=tx({...lift,name:'Bench press',equipment:'barbell',basis:'total',sets:[{w:45}]},{sets:[{w:45}]});lift.sets[0].w=100;
+  const iso={entries:[{name:'Curl',muscle:'Quads',sets:[{done:true}]},{name:'Leg press',compound:true,muscle:'Quads',sets:[{done:false}]}]};
+  return{full,missed,foreign,short,later,today60,helped,noted,bar,iso:warmKind(iso,1),before,after,text:['full','short',''].map(k=>warmups(W.entries[1],t,k).replace(/<[^>]*>/g,''))}});
+ assert.notEqual(plan.full[0],'Program','finishing the required plan never asks for more sets');
+ assert.equal(plan.missed[1],'Finish your quads sets');assert.match(plan.missed[2],/Quads: 2 of 4 planned/);
+ assert.notEqual(plan.foreign[0],'Program','a workout with no record of its plan is not judged');
+ assert.notEqual(plan.short[0],'Program');assert.notEqual(plan.later[0],'Program','switching to a longer session afterwards does not rewrite last week');
+ assert.match(plan.today60,/30×10 → 40×6 → 50×3/,'the ramp follows today’s weight');assert.match(plan.helped,/easier variation/);assert.match(plan.noted,/easier variation/);assert.match(plan.bar,/something lighter/);assert.equal(plan.iso,'full');
+ assert.deepEqual(plan.before,['full','short','','']);assert.deepEqual(plan.after,['','short','','']);
+ assert.match(plan.text[0],/50×10 → 70×6 → 85×3/);assert.match(plan.text[1],/50×8 → 75×4/);assert.equal(plan.text[2],'');
+ assert.deepEqual(errs,[]);console.log('PASS: weekly review, plan comparison, warm-ups, day-late readiness, quiet sync card, workout comparison, form link');
  }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -234,3 +234,66 @@ test('an unnamed machine or cable setup still builds reps, with a reminder to na
   assert.equal(result.status,'reps');assert.deepEqual(result.sets.map(s=>s.r),[9,9,9]);assert.match(result.note,/Name it/);
  }
 });
+
+// visits: [[weight,reps,rir],…] per visit, oldest first, the newest `ago` days back
+const visits=(list,ago=3,changes={})=>list.map((sets,i)=>({id:'v'+i,date:now-(ago+(list.length-1-i)*4)*864e5,entries:[{...entry(),...changes,plannedSetCount:sets.length,sets:sets.map(([w,r,rir=2])=>({w,r,rir,done:true}))}]}));
+const plan=r=>r.sets.map(s=>[s.w,s.r]);
+test('missing the rep range earns one more try, then a lighter weight',()=>{
+ const go=(list,more)=>rec({entry:{...entry(),inc:5},sessions:visits(list),...more});
+ const once=go([[[50,10],[50,10],[50,10]],[[55,5],[55,5],[55,4]]]);
+ assert.equal(once.status,'reps');assert.deepEqual(plan(once),[[55,6],[55,6],[55,5]]);
+ const twice=go([[[55,5],[55,5],[55,4]],[[55,5],[55,5],[55,4]]]);
+ assert.equal(twice.status,'lighter');assert.equal(twice.up,false);assert.deepEqual(plan(twice),[[50,6],[50,6],[50,6]]);
+ assert.equal(go([[[55,5],[55,5],[55,4]],[[55,6],[55,5],[55,5]]]).status,'reps','a second miss that gained reps keeps the weight');
+ assert.equal(go([[[55,4],[55,4],[55,4]],[[55,5],[55,4],[55,4]],[[55,5],[55,5],[55,4]]]).status,'lighter','three misses are enough even while gaining');
+ assert.equal(go([[[55,5],[55,5],[55,4]],[[55,5],[55,5]]]).status,'lighter','a shortened visit still counts');
+ assert.equal(go([[[60,5],[60,5],[60,5]],[[55,5],[55,5],[55,5]]]).status,'reps','a different weight starts the count again');
+ assert.equal(go([[[55,5],[55,5]],[[55,5],[55,5]]],{health:{level:'easy',asOf:today}}).status,'hold','an easier day comes first');
+ // a bar has a minimum, bodyweight has nothing to remove, and a first mixed visit is repeated before it builds
+ const bar={...entry(),name:'Bench press',equipment:'barbell',basis:'total',inc:5},bw={...entry(),name:'Push-ups',inc:5};
+ const low=rec({entry:bar,sessions:visits([[[45,4]],[[45,4]]],3,bar)});assert.deepEqual([low.status,low.sets[0].w],['hold',45]);assert.match(low.note,/easier variation/);
+ const body=rec({entry:bw,sessions:visits([[[0,4]],[[0,4]]],3,bw)});assert.equal(body.status,'hold');assert.doesNotMatch(body.note,/lb lighter/);
+ assert.equal(go([[[55,5],[50,7]]]).status,'hold');
+ // never below zero, and no invented step when no increment is set
+ assert.deepEqual(plan(rec({entry:{...entry(),inc:5},sessions:visits([[[5,4]],[[5,4]]])})).map(x=>x[0]),[5,5,5]);
+ assert.deepEqual(plan(rec({entry:{...entry(),inc:0},sessions:visits([[[55,4]],[[55,4]]])})).map(x=>x[0]),[55,55,55]);
+});
+test('four flat visits lead to a lighter rebuild, but not at the top of the range',()=>{
+ const flat=Array(4).fill([[60,8],[60,8],[60,7]]);
+ const r=rec({sessions:visits(flat)});assert.equal(r.status,'lighter');assert.deepEqual(plan(r),[[55,8],[55,8],[55,7]]);
+ assert.equal(rec({sessions:visits(flat.slice(1))}).status,'reps');
+ assert.equal(rec({sessions:visits(Array(4).fill([[60,8,0],[60,8,0],[60,7,0]]))}).status,'lighter','repeated failure does not hold forever');
+ const tight=[[60,10,1],[60,10,1],[60,10,1]];
+ assert.equal(rec({sessions:visits([tight])}).status,'hold');
+ const earned=rec({sessions:visits([tight,tight])});assert.equal(earned.up,true,'one repeat at one rep in reserve is enough');assert.match(earned.note,/twice running/);
+ const uneven=[[60,12,0],[60,8,0],[60,10,0]];
+ assert.equal(rec({sessions:visits([uneven,uneven,uneven,[[60,10,0],[60,10,0],[60,10,0]]])}).status,'hold','a set under the top does not count');
+ const cut=visits([tight,tight]);cut[0].entries[0].sets.pop();assert.equal(rec({sessions:cut}).status,'hold','an unfinished visit does not count');
+ const spent=[[60,10,0],[60,10,0],[60,10,0]];
+ assert.equal(rec({sessions:visits(Array(3).fill(spent))}).status,'hold');assert.equal(rec({sessions:visits(Array(4).fill(spent))}).up,true);
+});
+test('more than four weeks away starts about ten percent lighter',()=>{
+ const list=[[[100,9],[100,9],[100,8]]],e={...entry(),inc:5};
+ const r=rec({entry:e,sessions:visits(list,35)});assert.equal(r.status,'history-stale');assert.deepEqual(plan(r),[[90,9],[90,9],[90,8]]);assert.match(r.note,/5 weeks/);
+ assert.equal(rec({entry:e,sessions:visits(list,27)}).status,'reps');
+ assert.deepEqual(plan(rec({entry:e,sessions:visits(list,-2)})).map(x=>x[0]),[100,100,100],'a future date changes nothing');
+});
+test('a repeated heavy-then-lighter pattern progresses set by set',()=>{
+ const top=[[100,10],[90,10],[90,10]],e={...entry(),inc:5};
+ assert.equal(rec({entry:e,sessions:visits([top])}).status,'hold','one visit may just be a mid-session change');
+ const up=rec({entry:e,sessions:visits([top,top])});assert.equal(up.up,true);assert.deepEqual(plan(up),[[105,6],[95,6],[95,6]]);
+ const next=rec({entry:e,sessions:visits([top,[[105,6],[95,8],[95,7]]])});assert.equal(next.status,'reps');assert.deepEqual(plan(next),[[105,7],[95,9],[95,8]]);
+ assert.equal(rec({entry:e,sessions:visits([[[100,10],[100,10],[100,10]],top])}).status,'hold');
+});
+test('a lifter who follows the targets keeps moving through misses and resets',()=>{
+ const e={name:'Leg press',equipment:'machine',basis:'stack',variant:'a',min:8,max:12,sets:2,inc:5},log=[];let clock=now,best=170;const seen=[];
+ for(let i=0;i<40;i++){
+  const t=C.recommend({entry:e,sessions:log,now:clock});
+  const sets=t.sets.map(s=>{const w=s.w===''?100:s.w,limit=Math.floor(30*(best/w-1)),r=Math.max(1,Math.min(s.r,limit));return{w,r,rir:Math.min(4,limit-r),done:true}});
+  seen.push(t.status);log.push({id:'s'+i,date:clock,entries:[{...e,plannedSetCount:2,sets}]});best+=.35;clock+=4*864e5;
+ }
+ const loads=log.map(s=>s.entries[0].sets[0].w);
+ assert.ok(Math.max(...loads)>=125,'load rises: '+loads);
+ let run=1,longest=1;for(let i=1;i<log.length;i++){const a=JSON.stringify(log[i-1].entries[0].sets.map(s=>[s.w,s.r])),b=JSON.stringify(log[i].entries[0].sets.map(s=>[s.w,s.r]));run=a===b?run+1:1;longest=Math.max(longest,run)}
+ assert.ok(longest<=4,'never the same visit more than four times running: '+longest+' '+seen);
+});

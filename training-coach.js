@@ -204,7 +204,7 @@ const TrainingCoach = (() => {
   function recommend({entry, sessions = [], beforeId, health, now = Date.now()} = {}) {
     const count=Math.max(1,Math.min(50,Math.floor(Number(entry.sets)||1)));
     const min=Math.max(1,Math.floor(Number(entry.min)||1)), max=Math.max(min,Math.floor(Number(entry.max)||min));
-    const history=matchingHistory(sessions,entry,beforeId), last=history[history.length-1]||null;
+    const history=matchingHistory(sessions,entry,beforeId), last=history[history.length-1]||null, prior=history[history.length-2];
     const make=(sets,note,status,up=false)=>({sets,note,last,up,status,reason:note});
     if(suggestion(entry.notes||entry.note,entry))return make(Array.from({length:count},()=>({w:'',r:min})),'Your note suggests different equipment. Confirm that setup before using past weights.','equipment-review');
     if(!last)return make(Array.from({length:count},()=>({w:'',r:min})),'No comparable history for this equipment and setup. Choose a comfortable starting weight.','new');
@@ -223,32 +223,62 @@ const TrainingCoach = (() => {
     if(eq.equipment==='unknown'||eq.basis==='unknown')tips.push('Set this exercise’s equipment (Edit) so future loads stay comparable.');
     else if((eq.equipment==='machine'||eq.equipment==='cable')&&!eq.variant)tips.push('Same machine as last time? Name it (Edit) if your gym has more than one.');
     const tip=s=>tips.length?s+' '+tips.join(' '):s;
+    // About 10% off every set, on the weights this lift's increment can reach. A standard bar can't go under 45 lb.
+    const inc=number(entry.inc), top=Math.max(...sets.map(s=>s.w));
+    const drop=inc>0?Math.max(1,Math.round(top*.1/inc))*inc:0;
+    const least=eq.equipment==='barbell'&&eq.basis==='total'&&!/\bez\b/i.test(entry.name)?45:.01;
+    const canDrop=drop>0&&sets.every(s=>s.w-drop>=least);
+    const rebuild=(why,status,then)=>canDrop?
+      make(sets.map(s=>({w:round(s.w-drop),r:Math.max(min,s.r)})),`${why} Go ${round(drop)} lb lighter ${then}`,status):
+      make(sets,`${why} ${top>0?(inc>0?'There is no lighter step for this lift, so use an easier variation':'Pick a weight about 10% lighter'):'Use an easier variation or stop a few reps earlier'} and build back up.`,status==='history-stale'?status:'hold');
     const age=Number(now)-Number(last.date);
-    if(!Number.isFinite(age)||age<0||age>28*86400000)return make(sets,'This matching workout is over four weeks old or has an invalid date. Re-establish a comfortable baseline first.','history-stale');
+    if(!Number.isFinite(age)||age<0)return make(sets,'The last matching workout has an invalid date. Start with a comfortable weight.','history-stale');
+    if(age>28*86400000)return rebuild(`It has been ${Math.round(age/604800000)} weeks since this lift.`,'history-stale','than last time, then build back up. Do extra reps if it feels easy.');
     const recent=health&&health.asOf&&(health.asOf===dateKey(now)||health.asOf===previousDay(dateKey(now)));
     if(recent&&health.level==='easy')return make(sets,'Recovery signals suggest an easier day. Repeat last time’s weights and reps, or go a little lighter.','hold');
+    // Missing the range once earns another try. Repeating it without gaining a rep, or three times over, means the weight is too heavy.
+    const missed=h=>h.sets.some(s=>Number(s.r)<min);
+    // A recovery trim can shorten a visit, so compare only the sets both have.
+    const reps=(h,n)=>h.sets.slice(0,n).reduce((sum,s)=>sum+Number(s.r),0);
+    const sameLoads=(a,b)=>a.sets.every((s,i)=>!b.sets[i]||Number(s.w)===Number(b.sets[i].w));
+    const shared=prior?Math.min(prior.sets.length,last.sets.length):0;
+    let misses=0;
+    while(misses<history.length&&missed(history[history.length-1-misses])&&sameLoads(history[history.length-1-misses],last))misses++;
+    if(misses>=3||(misses===2&&reps(last,shared)<=reps(prior,shared)))return rebuild(`Below ${min} reps ${misses} visits in a row.`,'lighter','and build back up with about two clean reps left.');
     const planned=number(last.plannedSetCount)>0?number(last.plannedSetCount):previous.length;
     if(previous.length<planned)return make(sets,'Last time had fewer completed sets than planned. Complete all the sets at this weight before progressing.','hold');
     const rirOf=s=>number(s.rir);
-    if(previous.some(s=>Number(s.r)<min))return make(sets,'Below the rep range last time. Try a lighter load if needed to reach the range with clean reps left.','hold');
-    if(previous.some(s=>rirOf(s)===0))return make(sets,'You reached failure last time. Keep the load or reduce it and stop with a couple of clean reps left.','hold');
-    const weights=new Set(previous.map(s=>Number(s.w)));
-    if(weights.size!==1)return make(sets,'Repeat your set-by-set loads. Check that each set uses the intended weight.','hold');
-    if(previous.some(s=>Number(s.r)<max)){
-      // one more rep on each set below the top, except sets that were already at 1 rep in reserve
-      const next=sets.map((s,i)=>{const p=previous[i]||previous[previous.length-1];const add=rirOf(p)===1?0:1;return{...s,r:Math.min(max,Math.max(min,Number(p.r)+add))}});
-      const gains=next.flatMap((s,i)=>s.r>sets[i].r?[i+1]:[]);
-      if(!gains.length)return make(sets,tip('Repeat these reps. Build a little more reserve before pushing higher.'),'hold');
-      return make(next,tip(`Same weight. Try one more rep on set${gains.length>1?'s':''} ${gains.join(', ')} if you can leave about two clean reps in reserve.`),'reps');
+    // Different weights per set count as a plan (a heavy set, then lighter ones) once two visits share the same steps.
+    const mixed=new Set(previous.map(s=>Number(s.w))).size!==1;
+    const steps=h=>h.sets.map(s=>round(s.w-h.sets[0].w)).join();
+    if(mixed&&!(prior&&steps(prior)===steps(last)))return make(sets,'You used different weights across sets. Repeat them once more if that was the plan, and each set will progress from there.','hold');
+    // One more rep on each set below the top, except sets that already had one rep or none in reserve.
+    const build=sets.map((s,i)=>{const p=previous[i]||previous[previous.length-1],r=Number(p.r);return{...s,r:Math.min(max,r+(rirOf(p)===0||rirOf(p)===1?0:1))}});
+    const gains=build.flatMap((s,i)=>s.r>sets[i].r?[i+1]:[]), on=`set${gains.length>1?'s':''} ${gains.join(', ')}`;
+    if(misses){
+      if(!gains.length)return make(sets,`Below ${min} reps last time with little left. Repeat it once. If you miss again, the next target gets lighter.`,'hold');
+      return make(build,`Below ${min} reps last time. Same weight, one more rep on ${on}. If you miss again, the next target gets lighter.`,'reps');
     }
-    const weight=Number(previous[0].w),increment=number(entry.inc);
+    if(previous.some(s=>Number(s.r)<max)&&stalled(entry,history))return rebuild('No extra reps in four visits.','lighter','and build back up past your old reps.');
+    // Four full visits at the top have earned more weight, even when the last reps were hard.
+    const topped=h=>h.sets.length>=(number(h.plannedSetCount)||1)&&h.sets.length===previous.length&&sameLoads(h,last)&&h.sets.every(s=>Number(s.r)>=max);
+    const capped=history.length>3&&history.slice(-4).every(topped);
+    if(!capped&&previous.some(s=>rirOf(s)===0))return make(sets,'You reached failure last time. Keep the load or reduce it and stop with a couple of clean reps left.','hold');
+    if(previous.some(s=>Number(s.r)<max)){
+      if(!gains.length)return make(sets,tip('Repeat these reps. Build a little more reserve before pushing higher.'),'hold');
+      return make(build,tip(`Same weight${mixed?'s':''}. Try one more rep on ${on} if you can leave about two clean reps in reserve.`),'reps');
+    }
+    const weight=Math.min(...previous.map(s=>Number(s.w))),increment=inc;
     if(eq.equipment==='bodyweight'||eq.basis==='bodyweight'||!(weight>0))return make(sets,'Top of the range without external load: add reps, slow the lowering, or use a harder variation.','hold');
     if(increment===null||increment<=0)return make(sets,'Set a weight increment (Edit) to get a weight increase suggestion.','hold');
-    if(previous.some(s=>rirOf(s)===1))return make(sets,'Top of the range, but at about one rep in reserve. Repeat this weight once more before adding load.','hold');
+    // The repeat is asked for once: topping out twice at the same weight has earned the increase.
+    const again=prior&&topped(prior)&&prior.sets.every(s=>rirOf(s)!==0);
+    const tight=previous.some(s=>rirOf(s)===1);
+    if(tight&&!again&&!capped)return make(sets,'Top of the range, but at about one rep in reserve. Repeat this weight once more before adding load.','hold');
     if(entry.recovering)return make(sets,'Recent direct work is still high. Keep the same load today and reassess next time.','hold');
     const next=round(weight+increment),unlogged=previous.some(s=>rirOf(s)===null),big=increment>weight*.15;
-    const why=`Last time: ${weight} lb for all ${previous.length} sets at ${max}+ reps${unlogged?'':', with at least 2 reps in reserve'}. Try ${next} lb${big?', a big jump for this lift, so expect reps near the bottom of the range':''}.`;
-    return make(Array.from({length:count},()=>({w:next,r:min})),tip(why+(unlogged?' Reps in reserve weren’t logged, so check the first set feels right.':'')+(health&&health.level==='ready'&&recent?' Recovery supports it.':'')),'increase',true);
+    const why=`Last time: ${mixed?'':weight+' lb for '}all ${previous.length} sets at ${max}+ reps${capped?', four visits running':tight?', twice running':unlogged?'':', with at least 2 reps in reserve'}. ${mixed?`Add ${increment} lb to each set`:`Try ${next} lb`}${big?', a big jump for this lift, so expect reps near the bottom of the range':''}.`;
+    return make(sets.map(s=>({w:round(s.w+increment),r:min})),tip(why+(unlogged?' Reps in reserve weren’t logged, so check the first set feels right.':'')+(health&&health.level==='ready'&&recent?' Recovery supports it.':'')),'increase',true);
   }
   // A counterweight is assistance. Epley also cannot estimate total resistance
   // from added pounds alone on a bodyweight movement.

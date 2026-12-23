@@ -89,11 +89,13 @@ const Recovery=(()=>{
  function sheet(){const F=fatigue(),rows=MUS.map(m=>[m,F[m]]).sort((a,b)=>a[1].fresh-b[1].fresh);const p=pick();
   openSheet(`<h3>Muscle recovery</h3><div class="mu sm" style="margin-top:4px">Estimates from logged sets and activities. The model uses 2–3 day windows. Check soreness and how your warm-up feels.</div>
   ${p.why?`<div class="rv-focus" style="margin-top:12px"><span class="ctag" style="color:var(--ac)">Next: ${esc(p.day?p.day.name:'—')}</span><small>${esc(p.why)}</small></div>`:''}
+  <div class="body-map">${TrainingDay.bodyMap(m=>!F[m]?'':recovering(F[m])?'var(--bad)':F[m].fresh<85?'var(--warn)':'var(--good)')}</div>
+  <div class="row mu sm" style="justify-content:center;gap:14px"><span><span style="color:var(--good)">●</span> Ready</span><span><span style="color:var(--warn)">●</span> Nearly</span><span><span style="color:var(--bad)">●</span> Recovering</span></div>
   <div style="margin-top:10px">${rows.map(([m,x])=>`<div class="mr-row"><span class="mr-m">${m}</span><div class="bar"><i style="width:${x.fresh}%;background:${recovering(x)?'var(--bad)':x.fresh<85?'var(--warn)':'var(--good)'}"></i></div><span class="mr-v">${x.fresh}%</span><small>${x.last?ago(x.last):x.src.length?'indirect':'—'}</small>
    ${x.src.length?`<div class="mr-src">${x.src.slice(0,3).map(s=>s.kind==='activity'?`${esc(s.label)} ${s.min} min · ${ago(s.t)}`:s.kind==='assist'?`helped in ${esc(s.label)} (${s.via.toLowerCase()} work) · ${ago(s.t)}`:`${s.sets} set${s.sets>1?'s':''} in ${esc(s.label)} · ${ago(s.t)}`).join('<br>')}</div>`:''}</div>`).join('')}</div>
   <div class="mu sm" style="margin-top:8px">Only direct work marks a muscle as recovering or removes a set. Help from other lifts (for example triceps in a bench press) only lowers the percentage a little.</div>
   <button class="big" id="mrOk" style="margin-top:14px">Got it</button>`);$('#mrOk').onclick=closeSheet}
  function chips(){const F=fatigue();const r=MUS.filter(m=>recovering(F[m])),n=MUS.filter(m=>!recovering(F[m])&&F[m].last&&F[m].fresh<85);
   return`<button class="mr-chips" id="mrGo">${r.length?`<span class="mr-c bad">Recovering: ${list(r)}</span>`:''}${n.length?`<span class="mr-c warn">Nearly: ${list(n)}</span>`:''}${!r.length&&!n.length?'<span class="mr-c good">No recent high load</span>':''}<span class="mr-more">Muscle recovery ›</span></button>`}
- return{hardSet,fatigue,pick,adjust,sheet,chips,score,word,why,recovering}
+ return{HELP,hardSet,fatigue,pick,adjust,sheet,chips,score,word,why,recovering}
 })();
