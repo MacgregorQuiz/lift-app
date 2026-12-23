@@ -54,3 +54,17 @@ How the interface is built, so later changes stay consistent. Training rules liv
 - When a script or style changes, raise `?v` in `index.html`, the cache name in `sw.js` and the version in More together.
 
 Check with `node tools/test-glass-ui.cjs`, using the same setup as the other browser tests in `TRAINING.md`.
+
+## Ascent: the character
+
+`ascent.js` decides what the character looks like, `figure-mesh.js` sculpts it from maths in a worker, and `figure.js` poses, lights and draws it with WebGL2. There are no libraries, models or downloads.
+
+- Everything comes from logged data. Muscles come from completed sets (at most ten a muscle a week, inside Olympus's daily limit, with helper muscles sharing as in `Recovery.HELP`), looks from sleep and protein, wealth from strong habit days and prepped meals, wisdom from training weeks, records and quote stories opened.
+- Earned things never shrink. Only posture and light follow the last 14 days, and only areas that are being tracked count towards that. Never add a penalty for planned rest.
+- It is a game, not a body image. Never use weight, body fat or measurements, and never comment on the user's real body.
+- Every visual change has a named unlock in `TRAITS`, so the page can say what comes next. If you change one, change the other.
+- The page must be complete without 3D: every number is in text, and the stage says when WebGL2 is missing.
+- Drawing stops when the canvas is off the page or the app is hidden. With reduced motion the figure holds still and moves only when asked.
+- `lift.hero.face` (skin, hair, beard) and `lift.hero.pic` (the Overview picture) stay on the device, outside backups. Strong habit days settle into `lift.olympus` after a week, and opened stories are kept there too.
+
+Check with `node tools/test-ascent.cjs`.

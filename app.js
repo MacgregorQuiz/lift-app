@@ -50,13 +50,13 @@ function isCompound(e){return!!e.compound}
 let view='today',editSess=null,healthSel='sleep';
 function go(v){if(v!=='workout')Gym.unlock();view=v;editSess=null;closeSheet();render();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
-const TABOF={olympus:'today',workout:'home',progress:'home',history:'home',program:'home',streaks:'habits',sleep:'health',body:'health',vitals:'health',data:'more'};
+const TABOF={olympus:'today',ascent:'today',workout:'home',progress:'home',history:'home',program:'home',streaks:'habits',sleep:'health',body:'health',vitals:'health',data:'more'};
 // The game layer is an extra: if it is missing or fails, training and logging carry on without it.
 function game(f,other=''){try{return typeof Olympus==='undefined'?other:f(Olympus)}catch(e){console.error(e);return other}}
 function render(){if(view==='more')view='data';if(view==='health')view=healthSel;if(['sleep','body','vitals'].includes(view))healthSel=view;
  const tv=TABOF[view]||view,fresh=lastView!==view;
  const V=$('#view');V.onclick=V.oninput=V.onchange=V.onpointerdown=V.onpointermove=V.onpointerup=V.onpointercancel=null;
- $('#topRight').innerHTML='';$('#sub').textContent='';({today,home,workout,progress,history,program,data,body,sleep:sleepView,streaks,habits,vitals,olympus:()=>{if(game(o=>{o.gallery();return true})!==true){view='today';today()}}}[view])();
+ $('#topRight').innerHTML='';$('#sub').textContent='';({today,home,workout,progress,history,program,data,body,sleep:sleepView,streaks,habits,vitals,olympus:()=>{if(game(o=>{o.gallery();return true})!==true){view='today';today()}},ascent:()=>{if(game(()=>{Ascent.view();return true})!==true){view='today';today()}}}[view])();
  Motion.arrive(tv,fresh);Quick.live();lastView=view}
 // long program prefixes are dropped where space is tight; the full name stays in the plan and history
 const shortName=n=>String(n||'').replace(/^Field Guide\s+(?=\S)/,'');
@@ -345,7 +345,7 @@ function summarySheet(m,won){openSheet(`<div class="k">Workout complete</div><h1
 // ----- health.json -----
 let H=JSON.parse(JSON.stringify(S.healthArchive));
 const HealthFeed=HealthSync.create({fetcher:(url,options)=>healthFetch(url,options),onStatus:refreshHealthUI});
-async function loadHealth(options={}){if(!storageReady)return;const j=await HealthFeed.refresh({url:healthFeedURL(),force:options.force===true});if(!j)return;const merged=mergeHealthArchive(S.healthArchive,j),sig=JSON.stringify(merged);if(sig===JSON.stringify(S.healthArchive)){refreshHealthUI();return}S.healthArchive=merged;H=JSON.parse(sig);persist();if(['today','body','home','sleep','vitals','habits','progress','olympus'].includes(view)&&!$('#sheet')&&!document.activeElement.matches('input,textarea,select'))render();else refreshHealthUI()}
+async function loadHealth(options={}){if(!storageReady)return;const j=await HealthFeed.refresh({url:healthFeedURL(),force:options.force===true});if(!j)return;const merged=mergeHealthArchive(S.healthArchive,j),sig=JSON.stringify(merged);if(sig===JSON.stringify(S.healthArchive)){refreshHealthUI();return}S.healthArchive=merged;H=JSON.parse(sig);persist();if(['today','body','home','sleep','vitals','habits','progress','olympus','ascent'].includes(view)&&!$('#sheet')&&!document.activeElement.matches('input,textarea,select'))render();else refreshHealthUI()}
 function refreshTrainingDay(){
  if(!storageReady||document.visibilityState!=='visible')return;
  const card=$('.day-card,.olym-hero');

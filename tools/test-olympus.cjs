@@ -103,7 +103,7 @@ const assert=require('node:assert/strict');
 
   // ---- finishing a workout shows what it earned ----
   await p.evaluate(()=>{tally([]);localStorage.removeItem('lift.olympus');save();startWorkout(S.days.find(d=>d.exercises.length));const e=S.active.entries[0];Object.assign(e.sets[0],{w:50,r:8,rir:'2',done:true});finishWorkout()});
-  assert.match(await p.innerText('.earned'),/\+105 glory[\s\S]*Unveil Hermes/);assert.equal(await p.locator('#sheet .quote').count(),1);
+  assert.match(await p.innerText('.earned'),/\+105 glory[\s\S]*Awake[\s\S]*Unveil Hermes/);assert.equal(await p.locator('#sheet .quote').count(),1);
   await p.click('#sUn');assert.match(await p.innerText('#sheet'),/Hermes/);await p.waitForTimeout(1900);await p.click('#unNext');
   assert.equal(await p.innerText('#title'),'Olympus');
   // deleting the workout takes the statue back

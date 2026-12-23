@@ -97,5 +97,5 @@ const Recovery=(()=>{
   <button class="big" id="mrOk" style="margin-top:14px">Got it</button>`);$('#mrOk').onclick=closeSheet}
  function chips(){const F=fatigue();const r=MUS.filter(m=>recovering(F[m])),n=MUS.filter(m=>!recovering(F[m])&&F[m].last&&F[m].fresh<85);
   return`<button class="mr-chips" id="mrGo">${r.length?`<span class="mr-c bad">Recovering: ${list(r)}</span>`:''}${n.length?`<span class="mr-c warn">Nearly: ${list(n)}</span>`:''}${!r.length&&!n.length?'<span class="mr-c good">No recent high load</span>':''}<span class="mr-more">Muscle recovery ›</span></button>`}
- return{hardSet,fatigue,pick,adjust,sheet,chips,score,word,why,recovering}
+ return{HELP,hardSet,fatigue,pick,adjust,sheet,chips,score,word,why,recovering}
 })();

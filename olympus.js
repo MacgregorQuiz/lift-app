@@ -66,6 +66,9 @@ const Olympus=(()=>{
   rest:['Nothing in excess.','Delphi, carved at Apollo’s temple','It stood beside “Know yourself”. The Greeks thought knowing when to stop was part of strength.'],
   unveil:['Fortune favours the bold.','Virgil, Aeneid 10.284','A war cry from Turnus, who goes on to lose. Virgil’s readers would have noticed: boldness still needs judgement.']};
  const quote=(k,day=ymd())=>FOR[k]||QUOTES[Math.round(ymdToT(day)/864e5)%QUOTES.length];
+ // Opening the story behind a quote counts once towards wisdom.
+ const stories=()=>{const r=load().read;return Array.isArray(r)?[...new Set(r)].filter(x=>ALL.some(q=>q[1]===x)):[]};
+ const learn=q=>{const r=stories();if(!r.includes(q[1]))keep({...load(),read:[...r,q[1]]})};
  const quoteHTML=(q,more)=>`<blockquote class="quote"><p>${q[0]}</p><cite>${q[1]}</cite></blockquote>${more?`<p class="lore">${q[2]}</p>`:''}`;
  // ---- between sets: one line in the rest timer, and the story behind it on tap ----
  // The order steps through every quote before any repeats. The place is kept on this device.
@@ -74,7 +77,7 @@ const Olympus=(()=>{
  const nextRest=()=>{const v=load();keep({...v,rest:((v.rest||0)+1)%ALL.length});paintRest()};
  function paintRest(){const b=$('#timerQuote'),q=restQuote();b.hidden=false;b.onclick=restSheet;b.innerHTML=`<span><b>${q[1].split(',')[0]}</b> ${q[0]}</span>`;b.setAttribute('aria-label',`${q[0]} ${q[1]}. Read more`)}
  function restSheet(){
-  const q=restQuote();
+  const q=restQuote();learn(q);
   openSheet(`<div class="k" style="text-align:center;margin-bottom:12px">Between sets</div>${quoteHTML(q,true)}<button class="big" id="rqBack"></button><button class="gm-undo" id="rqMore">Another quote</button>`);
   const back=$('#rqBack'), left=()=>{if(!back.isConnected||!back.id)return clearInterval(clock);const t=$('#timer');back.textContent=t.classList.contains('hidden')||t.classList.contains('done')?'Rest is over. Back to it':'Back · '+$('#timerTxt').textContent+' left'}, clock=setInterval(left,250);
   left();back.onclick=closeSheet;$('#rqMore').onclick=()=>{clearInterval(clock);nextRest();restSheet()};
@@ -151,20 +154,20 @@ const Olympus=(()=>{
  const levelBar=st=>bar((st.glory-st.from)/(st.to-st.from),`${fmtN(st.glory-st.from)} of ${fmtN(st.to-st.from)} glory to level ${st.level+1}`);
  const medal=st=>`<span class="medal" aria-hidden="true">${roman(st.level)}</span>`;
  function card(){
-  const st=state(),w=waiting(),n=next(st),show=w[0]||n;
-  return `<div class="card olym"><button class="olym-go" id="olGo" aria-label="Open Olympus, level ${st.level}, ${st.rank}">
-   ${show?`<span class="niche">${pic(w.length?{...show,tier:0}:show)}</span>`:''}
+  const st=state(),w=waiting(),n=next(st),show=w[0]||n,me=!w.length&&typeof Ascent!=='undefined'&&Ascent.pic();
+  return `<div class="card olym"><button class="olym-go" id="olGo" aria-label="Open ${w.length?'the gallery':'your character'}, level ${st.level}, ${st.rank}">
+   ${me?`<span class="niche"><img class="god me" src="${esc(me)}" alt=""></span>`:show?`<span class="niche">${pic(w.length?{...show,tier:0}:show)}</span>`:''}
    <span class="olym-t"><span class="k">Level ${st.level}</span><b class="olym-r">${st.rank}</b>${levelBar(st)}
    <small>${fmtN(st.to-st.glory)} glory to level ${st.level+1}</small>
    ${w.length?`<strong>${w.length===1?'A statue is':w.length+' statues are'} ready to unveil</strong>`:n?`<small>Next: ${n.tier?'gild ':''}${n.name} · ${left(n)}</small>`:'<small>Every statue is gilded</small>'}</span><span class="olym-c" aria-hidden="true">›</span></button>
-   ${quoteHTML(quote())}</div>`;
+   <button class="quote-go" id="olQuote" aria-label="Read the story behind this quote">${quoteHTML(quote())}</button></div>`;
  }
- function bindCard(){const b=$('#olGo');if(b)b.onclick=()=>go('olympus')}
+ function bindCard(){const b=$('#olGo');if(b)b.onclick=()=>go(waiting().length||typeof Ascent==='undefined'?'olympus':'ascent');
+  if($('#olQuote'))$('#olQuote').onclick=()=>{const q=quote();learn(q);openSheet(`<div class="k" style="text-align:center;margin-bottom:12px">Quote of the day</div>${quoteHTML(q,true)}<button class="big" id="qOk">Done</button>`);$('#qOk').onclick=closeSheet}}
  function gallery(){
   const st=state(),w=waiting(),v=seen(),c=st.c,won=st.gods.filter(g=>g.tier).length;
   $('#title').textContent='Olympus';$('#sub').textContent=`${won} of ${GODS.length} statues earned`;
-  $('#topRight').innerHTML='<button class="mini" id="olBack">Overview</button>';$('#olBack').onclick=()=>go('today');
-  $('#view').innerHTML=`<div class="card olym-hero" data-day="${ymd()}">${medal(st)}<div class="k">Level ${st.level}</div><div class="hero">${st.rank}</div>
+  $('#view').innerHTML=(typeof Ascent==='undefined'?'':segNav([['ascent','Character'],['olympus','Gallery']],'olympus'))+`<div class="card olym-hero" data-day="${ymd()}">${medal(st)}<div class="k">Level ${st.level}</div><div class="hero">${st.rank}</div>
     ${levelBar(st)}<div class="row sp mu sm" style="margin-top:8px"><span>${fmtN(st.glory)} glory</span><span>${fmtN(st.to-st.glory)} to level ${st.level+1}</span></div>
     ${w.length?`<button class="big" id="olUn" style="margin-top:16px">Unveil ${w.length===1?w[0].name:w.length+' statues'}</button>`:''}</div>
    <h2>This week’s labours</h2><div class="card labours">${st.labours.map(l=>{const ok=l.have>=l.need;return`<div class="labour ${ok?'ok':''}"><span class="lab-d" aria-hidden="true">${ok?'✓':''}</span><span><b>${l.name}</b><small>${Math.min(l.have,l.need)} of ${l.need}${ok?' · done':''}</small></span><em>+${GLORY[l.k]}</em></div>`}).join('')}</div>
@@ -202,12 +205,14 @@ const Olympus=(()=>{
   if(view==='olympus'||view==='today'){render();Motion.returnTo($(`[data-god="${GODS.findIndex(x=>x.id===g.id)}"]`)||$('#olGo'))}
  }
  // ---- after a workout ----
+ const before=()=>({...state(),you:typeof Ascent==='undefined'?null:Ascent.state()});
  function earned(before){
   const st=state(),had=x=>before.gods.find(y=>y.id===x.id).tier,won=waiting().filter(g=>g.tier>had(g));
-  return{gain:Math.max(0,st.glory-before.glory),up:st.level>before.level,st,won,record:st.c.records>before.c.records};
+  return{gain:Math.max(0,st.glory-before.glory),up:st.level>before.level,st,won,record:st.c.records>before.c.records,grew:before.you?Ascent.grown(before.you):[]};
  }
  const earnedHTML=x=>`<div class="earned"><div class="row sp"><span class="earned-g">+${fmtN(x.gain)} <small>glory</small></span><span class="${x.up?'badge':'mu sm'}">${x.up?'Level up · ':''}Level ${x.st.level}, ${x.st.rank}</span></div>${levelBar(x.st)}
+  ${x.grew.length?`<ul class="grew">${x.grew.map(g=>`<li>${g}</li>`).join('')}</ul>`:''}${typeof Ascent==='undefined'?'':'<button id="sYou" style="width:100%;margin-top:12px">See your character</button>'}
   ${x.won.length?`<button class="big" id="sUn">Unveil ${x.won.length===1?x.won[0].name:x.won.length+' statues'}</button>`:''}</div>`;
- const bindEarned=x=>{if($('#sUn'))$('#sUn').onclick=()=>unveil(x.won.map(g=>g.id))};
- return{state,card,bindCard,gallery,unveil,waiting,earned,earnedHTML,bindEarned,quote,quoteHTML,nextRest,paintRest,restQuote,levelOf,floor,roman,GODS,QUOTES};
+ const bindEarned=x=>{if($('#sYou'))$('#sYou').onclick=()=>{Ascent.greet();go('ascent')};if($('#sUn'))$('#sUn').onclick=()=>unveil(x.won.map(g=>g.id))};
+ return{state,before,load,keep,stories,levelBar,card,bindCard,gallery,unveil,waiting,earned,earnedHTML,bindEarned,quote,quoteHTML,nextRest,paintRest,restQuote,levelOf,floor,roman,GODS,QUOTES};
 })();
