@@ -10,12 +10,20 @@ How the interface is built, so later changes stay consistent. Training rules liv
 - Write `-webkit-backdrop-filter` with literal values. Safari does not reliably accept a CSS variable there.
 - `html.solid` swaps glass for solid panels. It is set in More → Appearance, and starts on when the device asks for reduced transparency. The choice is kept on the device (`lift.look`), outside backups.
 
+## The look: a gilded gallery
+
+- Dark umber, gold leaf, ivory marble, lapis. Each tab has its own fresco tint and patron emblem (`--sigil`): Apollo, Ares, Athena, Asclepius, Hermes.
+- Titles use the Palatino stack (`--disp`). Numbers, labels and body text stay in the system sans so they read fast mid-set.
+- The meander under the header, the marble veins and the emblems are inline SVG in `style.css`. Keep them faint: they sit behind text.
+
 ## Colour and type
 
 - Colours, radii and easing are custom properties at the `:root` of `style.css`. Use them instead of new hex values.
-- Green is the action colour, with one filled green button per screen. Other actions are plain glass.
+- Gold is the action colour, with one filled gold button per screen. Other actions are plain glass.
+- Status: laurel is good, amber warns, vermilion is bad. Amethyst is sleep and lapis is activity.
+- Chart series are gold `#c0902f`, red `#cc4b50`, lapis `#4f7fdc`, laurel `#7fa650`, in that order, checked for colour-blind separation on the dark panels. They are fills: text beside them uses the text colours.
 - Labels are sentence case. Text is 11 px or larger, apart from chart axes, and at least 4.5:1 against the pixels behind it.
-- The calendar's four greens run dark to light and were checked for even steps against the card colour.
+- The calendar's four golds run dark to light and were checked for even steps against the card colour.
 
 ## Motion
 
@@ -23,6 +31,17 @@ How the interface is built, so later changes stay consistent. Training rules liv
 - A view animates in when it opens, not when it redraws. Logging a set must not replay the entrance.
 - Closing a sheet removes its ids at once and animates the leftover, so other code sees it as closed immediately.
 - Everything is switched off by `prefers-reduced-motion`.
+
+## Olympus
+
+- `olympus.js` holds glory, levels, weekly labours, quotes and the statue gallery. All of it is calculated from logged data and never stored. `lift.olympus` on the device, outside backups, remembers three things: unveiled statues, past goals (so a day is judged by the goal it had), and the dates of good nights that have aged out of the one-year Health archive.
+- It is an extra. Other scripts reach it through `game()`, so a missing or failing `olympus.js` never blocks training or saving.
+- It rewards showing up, eating and sleeping. One workout bonus and 20 sets a day count, for statues as well as glory, and three records a workout earn glory. Never reward tonnage or extra volume, or penalise rest or a missed day.
+- The weekly training bar is three days, or that week's goal if lower. A workout belongs to the day it started, as in History and the calendar.
+- Records follow the same rules as the records list: same setup, comparable load, no assistance.
+- One quote sits inside the rest timer while it runs, two lines at most, so it never moves the Log button on its own. Tapping it opens the full quote, its lesson and the time left. Every quote is shown before any repeats.
+- Quotes are our own short renderings, each with a work and passage and one line worth learning. Do not add a line without a checked source.
+- Statues are original. `tools/sculpt-statues.cjs` sculpts and renders them; locked and gilded states are CSS filters on the same image.
 
 ## Behaviour to keep
 

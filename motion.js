@@ -107,7 +107,7 @@ const Motion=(()=>{
   if(calm()||$('#confetti'))return;
   const c=document.createElement('canvas');c.id='confetti';c.setAttribute('aria-hidden','true');document.body.append(c);
   const k=Math.min(2,devicePixelRatio||1),W=c.width=innerWidth*k,Hh=c.height=innerHeight*k,x=c.getContext('2d');
-  const cols=['#19e3b1','#7df7d9','#4aa8ff','#ffd84d','#ffffff'];
+  const cols=['#e6c071','#f8e3ae','#b07f2c','#86abf0','#fbf4e4'];
   const bits=Array.from({length:70},(_,i)=>{const a=-Math.PI/2+(Math.random()-.5)*1.7,v=(.55+Math.random()*.75)*Hh*.95;
    return{x:W/2,y:Hh*.62,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:(4+Math.random()*5)*k,r:Math.random()*6,w:(Math.random()-.5)*14,c:cols[i%cols.length]}});
   const t0=performance.now();let last=t0;
@@ -119,5 +119,5 @@ const Motion=(()=>{
    requestAnimationFrame(frame);
   })(t0);
  }
- return{arrive,sheetIn,sheetOut,clearSheets,celebrate,look};
+ return{arrive,returnTo:el=>{if(el)returnTo=el},sheetIn,sheetOut,clearSheets,celebrate,look};
 })();

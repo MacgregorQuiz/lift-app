@@ -204,6 +204,7 @@ node tools/test-gym-hours.cjs
 node tools/test-recovery-plan.cjs
 node tools/test-progression.cjs
 node tools/test-glass-ui.cjs
+node tools/test-olympus.cjs
 ```
 
 The UI test covers legacy saves, switching all three styles, customized routine restoration, reload persistence, preview/start agreement, preserving an active workout, completion, CSV output, and layouts at 320, 390, and 768 pixels. The offline test exercises service-worker installation and starting the complete Field Guide Upper A session without a connection, including its new plan module, targets and optional accessory label.

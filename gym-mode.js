@@ -36,7 +36,7 @@ const Gym=(()=>{
   if(ei===null||ei>=x.entries.length){const n=nextOpen(x);ei=n<0?Math.max(0,x.entries.length-1):n;si=null}
   $('#title').textContent=shortName(x.dayName);const d=doneSets(x),tot=allSets(x),pct=tot?d/tot*100:0;
   // nothing logged yet: the top button cancels (nothing is saved); after the first set it finishes
-  $('#topRight').innerHTML=d?`<button id="fin" style="background:var(--ac2);color:#00231a;font-weight:700">Finish</button>`:`<button id="fin" class="fin-cancel">Cancel</button>`;
+  $('#topRight').innerHTML=d?`<button id="fin" style="background:var(--ac2);color:var(--on-ac);font-weight:700">Finish</button>`:`<button id="fin" class="fin-cancel">Cancel</button>`;
   if(!x.entries.length){$('#view').innerHTML=`<div class="gm-top"><span class="gm-clock" id="gmClock">${mmss(Date.now()-x.date)}</span><div id="gmTimerSlot"></div></div><div class="card mu sm">Empty workout. Add whatever you end up doing.</div><button class="big" id="gmAddEx">+ Add exercise</button><button id="gmList" class="gm-link">List view</button><button class="danger" id="discard" style="width:100%;margin-top:16px">Discard workout</button>`;$('#gmTimerSlot').appendChild($('#timer'));return bind()}
   const e=x.entries[ei];if(si===null||si>=e.sets.length)si=curSet(e);const s=e.sets[si];const t=target({...e,sets:Math.max(1,e.sets.length)},x.id);
   const allDone=d===tot,exDone=e.sets.every(q=>q.done),nx=nextOpen(x,ei+1),nxt=nx>=0&&nx!==ei?x.entries[nx]:null;
@@ -127,4 +127,4 @@ function discardWorkout(){S.active=null;Gym.reset();Gym.unlock();stopTimer();sav
 // a workout with no logged sets is never saved, so it can't affect history, streaks or muscle recovery
 function finishWorkout(){const W=S.active;if(!W)return;const done=W.entries.reduce((n,e)=>n+e.sets.filter(s=>s.done&&Number(s.r)>0).length,0);
  if(!done){if(confirm('Cancel this workout? Nothing has been logged, so nothing will be saved.'))discardWorkout();return}
- W.entries.forEach(e=>{e.sets=e.sets.filter(s=>s.done&&Number(s.r)>0);for(const s of e.sets)delete s.fromWeight});W.entries=W.entries.filter(e=>e.sets.length);let sum=null;if(done){W.end=Date.now();sum=summary(W);S.sessions.push(W)}S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today');if(sum){summarySheet(sum);if(sum.prs.length)Motion.celebrate()}}
+ W.entries.forEach(e=>{e.sets=e.sets.filter(s=>s.done&&Number(s.r)>0);for(const s of e.sets)delete s.fromWeight});W.entries=W.entries.filter(e=>e.sets.length);let sum=null;const was=game(o=>o.state(),null);if(done){W.end=Date.now();sum=summary(W);S.sessions.push(W)}S.active=null;Gym.reset();Gym.unlock();stopTimer();save();go('today');if(sum){summarySheet(sum,was&&game(o=>o.earned(was),null));if(sum.prs.length)Motion.celebrate()}}

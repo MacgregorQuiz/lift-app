@@ -19,9 +19,9 @@ const VC=(()=>{
   const W=150,Hh=40,X=i=>pts.length===1?W/2:i/(pts.length-1)*W,Y=v=>Hh-2-(v-a)/(b-a)*(Hh-4);const line=pathOf(pts,X,Y),id=uid();TD[key]={pts,X,Y,weekly:n>90};
   const li=pts.map(p=>p.v).lastIndexOf(vs[vs.length-1]),fi=pts.findIndex(p=>p.v!==null);
   return`<svg class="vt-chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.35"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient></defs>
-   ${nm?`<rect x="0" y="${Y(nm.hi).toFixed(1)}" width="${W}" height="${Math.max(1,Y(nm.lo)-Y(nm.hi)).toFixed(1)}" fill="rgba(255,255,255,.06)"/>`:''}
+   ${nm?`<rect x="0" y="${Y(nm.hi).toFixed(1)}" width="${W}" height="${Math.max(1,Y(nm.lo)-Y(nm.hi)).toFixed(1)}" fill="rgba(255,240,212,.06)"/>`:''}
    <path d="${line} L${X(li).toFixed(1)} ${Hh} L${X(fi).toFixed(1)} ${Hh} Z" fill="url(#${id})"/><path d="${line}" fill="none" style="stroke:${col}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-   <circle cx="${X(li).toFixed(1)}" cy="${Y(vs[vs.length-1]).toFixed(1)}" r="2.6" style="fill:${col}" stroke="#1a212c" stroke-width="1.2"/>
+   <circle cx="${X(li).toFixed(1)}" cy="${Y(vs[vs.length-1]).toFixed(1)}" r="2.6" style="fill:${col}" stroke="#1e1810" stroke-width="1.2"/>
    <line class="vt-cl" x1="0" x2="0" y1="0" y2="${Hh}" stroke="#fff" stroke-opacity=".6" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/><circle class="vt-cd" r="3" style="fill:#fff" visibility="hidden"/></svg>`}
  // weekday averages (Mon..Sun) over the range
  function weekdays(key,lo,n){const b=[...Array(7)].map(()=>[]);for(let i=0;i<n;i++){const d=addDays(lo,i),v=val(key,d);if(v!==null)b[(new Date(ymdToT(d)).getDay()+6)%7].push(v)}return b.map(mean)}
@@ -42,14 +42,14 @@ const VC=(()=>{
   <div class="vd-head"><div><div class="stat">${f(avgC)}<small> ${esc(unit)}</small></div><div class="mu sm">${VRANGES.find(r=>r[0]===n)[1]} average</div></div>${ch===null?'':`<span class="vd-pill ${good===null?'':good?'up':'dn'}">${ch>0?'▲':'▼'} ${Math.abs(ch).toFixed(Math.abs(ch)<10?1:0)}% vs previous ${VRANGES.find(r=>r[0]===n)[1]}</span>`}</div>
   <div class="vd-chart"><div class="vd-tip" id="vdTip">${last?`Latest ${f(last[key])} ${esc(unit)} · ${dl(last.date)}`:''}</div>
   <div class="vd-bub" id="vdBub" hidden></div><svg viewBox="0 0 ${W} ${Hh}" id="vdSvg">
-   ${nm?`<rect x="${L}" y="${Y(nm.hi).toFixed(1)}" width="${W-L-R}" height="${Math.max(1,Y(nm.lo)-Y(nm.hi)).toFixed(1)}" fill="rgba(255,255,255,.06)" rx="3"/>`:''}
-   ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,255,255,.06)"/><text x="${L-6}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end" class="vd-ax">${f(v)}</text>`).join('')}
-   <path d="${pathOf(prev,X,Y)}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.5" stroke-dasharray="3 3"/>
+   ${nm?`<rect x="${L}" y="${Y(nm.hi).toFixed(1)}" width="${W-L-R}" height="${Math.max(1,Y(nm.lo)-Y(nm.hi)).toFixed(1)}" fill="rgba(255,240,212,.06)" rx="3"/>`:''}
+   ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,240,212,.06)"/><text x="${L-6}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end" class="vd-ax">${f(v)}</text>`).join('')}
+   <path d="${pathOf(prev,X,Y)}" fill="none" stroke="rgba(255,240,212,.28)" stroke-width="1.5" stroke-dasharray="3 3"/>
    ${avgC!==null?`<line x1="${L}" x2="${W-R}" y1="${Y(avgC).toFixed(1)}" y2="${Y(avgC).toFixed(1)}" style="stroke:${col}" stroke-opacity=".5" stroke-dasharray="1 4" stroke-linecap="round" stroke-width="1.5"/>`:''}
    <path d="${pathOf(cur,X,Y)}" fill="none" style="stroke:${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
    ${cur.map((p,i)=>p.v===null||cur.length>45?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.2" style="fill:${col}"/>`).join('')}
    ${[0,Math.floor((cur.length-1)/2),cur.length-1].map((i,k)=>`<text x="${X(i).toFixed(1)}" y="${Hh-6}" text-anchor="${['start','middle','end'][k]}" class="vd-ax">${dl(cur[i].d)}</text>`).join('')}
-   <line id="vdCur" x1="0" x2="0" y1="${T}" y2="${Hh-B}" stroke="#fff" stroke-opacity=".5" visibility="hidden"/><circle id="vdDot" r="4" style="fill:${col}" stroke="#1a212c" stroke-width="2" visibility="hidden"/>
+   <line id="vdCur" x1="0" x2="0" y1="${T}" y2="${Hh-B}" stroke="#fff" stroke-opacity=".5" visibility="hidden"/><circle id="vdDot" r="4" style="fill:${col}" stroke="#1e1810" stroke-width="2" visibility="hidden"/>
    <rect id="vdHit" x="${L}" y="0" width="${W-L-R}" height="${Hh}" fill="transparent"/></svg></div>
   <div class="vd-legend"><span><i style="background:${col}"></i>this ${VRANGES.find(r=>r[0]===n)[1]}</span><span><i class="dash"></i>previous</span>${nm?'<span><i class="band"></i>your normal</span>':''}<span class="mu">${n>90?'weekly averages · ':''}touch or hover the chart</span></div>
   <div class="vd-stats">${[['Low',daily.length?Math.min(...daily):null],['Average',avgC],['High',daily.length?Math.max(...daily):null],['Latest',last?last[key]:null]].map(([l,v])=>`<div><div class="k">${l}</div><b>${f(v)}</b></div>`).join('')}</div>

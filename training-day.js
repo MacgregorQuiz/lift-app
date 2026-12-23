@@ -66,8 +66,8 @@ const TrainingDay=(()=>{
  // colour(muscle) returns a CSS colour, or '' to leave that muscle neutral
  function bodyMap(colour){
   const half=rear=>{
-   const region=(m,d)=>`<path style="fill:${colour(m)||'#4b5a68'}" d="${d}"/>`;
-   const side=`<path fill="#4b5a68" d="M0 20L5 19L6 24L17 29L22 40L29 56L33 74L30 82L27 81L27 74L18 56L14 48L11 62L14 76L12 103L11 114L8 134L12 141L3 141L2 134L1 104L0 78Z"/>
+   const region=(m,d)=>`<path style="fill:${colour(m)||'#7d7260'}" d="${d}"/>`;
+   const side=`<path fill="#7d7260" d="M0 20L5 19L6 24L17 29L22 40L29 56L33 74L30 82L27 81L27 74L18 56L14 48L11 62L14 76L12 103L11 114L8 134L12 141L3 141L2 134L1 104L0 78Z"/>
    ${region('Shoulders','M14 28Q23 27 23 41L14 38L10 31Z')}
    ${region(rear?'Triceps':'Biceps','M15 39L23 42L26 54L20 57L16 50Z')}
    ${rear?region('Back','M1 25L13 28L13 44L9 56L1 61Z')+
@@ -77,7 +77,7 @@ const TrainingDay=(()=>{
     region('Chest','M1 29L11 30L15 39L11 44L1 43Z')+
     region('Abs','M1 45L10 46L8 62L1 70Z')+
     region('Quads','M1 74L11 64L15 79L11 99L6 103L2 94Z')}`;
-   return `<g stroke="#131b25" stroke-width="1.2" stroke-linejoin="round"><path fill="#5a6a78" d="M-7 9 Q-7 1 0 1 Q7 1 7 9L5 18L0 21L-5 18Z"/>${side}<g transform="scale(-1 1)">${side}</g></g>`;
+   return `<g stroke="#1b1610" stroke-width="1.2" stroke-linejoin="round"><path fill="#8e8370" d="M-7 9 Q-7 1 0 1 Q7 1 7 9L5 18L0 21L-5 18Z"/>${side}<g transform="scale(-1 1)">${side}</g></g>`;
   };
   return `<svg aria-hidden="true" class="muscle-map" viewBox="0 0 142 144"><g transform="translate(35 0)">${half(false)}</g><g transform="translate(107 0)">${half(true)}</g></svg>`;
  }

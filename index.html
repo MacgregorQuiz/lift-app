@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05070c">
+<meta name="theme-color" content="#0e0a06">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -11,12 +11,12 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v37">
+<link rel="stylesheet" href="style.css?v38">
 <title>Lift</title>
 </head><body>
 <header id="top"><div><div id="sub"></div><h1 id="title">Lift</h1></div><div id="topRight"></div></header>
 <main id="view"></main>
-<div id="timer" class="hidden"><span class="tcol"><span id="timerTxt">2:00</span><span id="timerNext"></span></span><button id="tMinus" aria-label="15 seconds less">−15</button><button id="tPlus" aria-label="15 seconds more">+15</button><button id="tStop" aria-label="Stop rest timer">✕</button></div>
+<div id="timer" class="hidden"><button id="timerQuote" hidden></button><span class="tcol"><span id="timerTxt">2:00</span><span id="timerNext"></span></span><button id="tMinus" aria-label="15 seconds less">−15</button><button id="tPlus" aria-label="15 seconds more">+15</button><button id="tStop" aria-label="Stop rest timer">✕</button></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="dock"><button id="live" hidden aria-label="Resume workout"><i></i><b></b><span></span></button>
 <div class="dockbar"><nav id="tabs" aria-label="Main">
@@ -29,28 +29,29 @@
 <button id="quick" aria-label="Quick add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <script>/* when a new version takes over, reload once so old and new files never mix */
 if('serviceWorker'in navigator){let had=!!navigator.serviceWorker.controller,done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}had=true})}</script>
-<script src="store.js?v37"></script>
-<script src="workout-plan.js?v37"></script>
-<script src="minimalist-plan.js?v37"></script>
-<script src="original-plan.js?v37"></script>
-<script src="field-guide-plan.js?v37"></script>
-<script src="exercise-guidance.js?v37"></script>
-<script src="training-coach.js?v37"></script>
-<script src="training-insights.js?v37"></script>
-<script src="health-sync.js?v37"></script>
-<script src="health-connection.js?v37"></script>
-<script src="gym-mode.js?v37"></script>
-<script src="review.js?v37"></script>
-<script src="workout-log.js?v37"></script>
-<script src="recovery-plan.js?v37"></script>
-<script src="chart-touch.js?v37"></script>
-<script src="vitals-charts.js?v37"></script>
-<script src="training-day.js?v37"></script>
-<script src="gym-hours.js?v37"></script>
-<script src="motion.js?v37"></script>
-<script src="records.js?v37"></script>
-<script src="app.js?v37"></script>
-<script src="quick-add.js?v37"></script>
-<script src="plus.js?v37"></script>
+<script src="store.js?v38"></script>
+<script src="workout-plan.js?v38"></script>
+<script src="minimalist-plan.js?v38"></script>
+<script src="original-plan.js?v38"></script>
+<script src="field-guide-plan.js?v38"></script>
+<script src="exercise-guidance.js?v38"></script>
+<script src="training-coach.js?v38"></script>
+<script src="training-insights.js?v38"></script>
+<script src="health-sync.js?v38"></script>
+<script src="health-connection.js?v38"></script>
+<script src="gym-mode.js?v38"></script>
+<script src="review.js?v38"></script>
+<script src="workout-log.js?v38"></script>
+<script src="recovery-plan.js?v38"></script>
+<script src="chart-touch.js?v38"></script>
+<script src="vitals-charts.js?v38"></script>
+<script src="training-day.js?v38"></script>
+<script src="gym-hours.js?v38"></script>
+<script src="motion.js?v38"></script>
+<script src="records.js?v38"></script>
+<script src="olympus.js?v38"></script>
+<script src="app.js?v38"></script>
+<script src="quick-add.js?v38"></script>
+<script src="plus.js?v38"></script>
 </body></html>
 
