@@ -176,7 +176,7 @@ function coach(){const t=ymd(),g=S.goals,out=[],hr=new Date().getHours();const a
  // screen time
  const sc=scrDays(7).filter(q=>q.x);if(sc.length>=3&&avg(sc.map(q=>q.x.min))>g.screen*1.15){const top=(sc[sc.length-1].x.top||[])[0];add('Focus','var(--purple)',`Screen time is averaging ${hm(avg(sc.map(q=>q.x.min))/60)}`,`Your limit is ${hm(g.screen/60)}.${top?' Biggest lately: '+top.n+'.':''} Late screens also push your bedtime back.`,'vitals')}
  // plateaus
- const stl=exerciseVariants().filter(stalled).map(e=>e.name);if(stl.length>=2)add('Program','var(--warn)',`Plateau on ${stl.slice(0,2).join(' and ')}${stl.length>2?' +'+(stl.length-2):''}`,'Total reps have stayed flat or fallen across four comparable sessions. Check rest and effort before changing the plan.','progress');
+ const stl=exerciseVariants().filter(stalled).map(e=>e.name);if(stl.length>=2)add('Program','var(--warn)',`Plateau on ${stl.slice(0,2).join(' and ')}${stl.length>2?' +'+(stl.length-2):''}`,'Total reps have stayed flat or fallen across four comparable sessions. Their next targets adjust to get them moving again.','progress');
  // health sync freshness
  if(H.updated){const age=(Date.now()-new Date(H.updated).getTime())/36e5;if(age>30)add('Sync','var(--mu)',`Health data is ${Math.round(age/24)||1} day${age>=36?'s':''} old`,'Recovery and sleep are based on the last sync. Open your Health sync shortcut with the phone unlocked to refresh it.','vitals')}
  return out}
@@ -236,8 +236,11 @@ function fuelHTML(d){const g=S.goals,ft=foodTot(d),L=foodDay(d);const bar=(l,v,m
  return`<h2>Fuel</h2><div class="card" id="fuel">${bar('Protein',ft.p,g.protein,' g')}${bar('Calories',ft.k,g.kcal,'','var(--strain)')}
  ${ft.c||ft.f?`<div class="row mu sm" style="margin-top:10px;gap:16px"><span>Carbs <b style="color:var(--tx)">${Math.round(ft.c)} g</b></span><span>Fat <b style="color:var(--tx)">${Math.round(ft.f)} g</b></span></div>`:''}
  ${L.length?`<div style="margin-top:10px">${L.map((x,i)=>`<div class="kv"><span>${esc(x.label||'Food')}</span><span class="num" style="white-space:nowrap">${fmtN(x.k||0)} kcal · ${Math.round(x.p||0)} g <button class="mini danger" data-fdel="${i}" aria-label="Remove">✕</button></span></div>`).join('')}</div>`:'<div class="mu sm" style="margin-top:10px">Nothing logged yet today.</div>'}
- <button class="big" id="fLog" style="margin-top:12px">Log food</button></div>`}
-function bindFuel(re){const d=ymd();$('#fLog').onclick=()=>foodSheet(re);document.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{foodDay(d).splice(+b.dataset.fdel,1);if(!foodDay(d).length)delete S.food[d];save();re()})}
+ <button class="big gm-alt" id="fLog" style="margin-top:12px">Log food</button></div>`}
+// rows are matched to the item they were drawn from, because the list can change underneath them
+function bindFuel(re){const d=ymd(),shown=[...foodDay(d)];$('#fLog').onclick=()=>foodSheet(re);document.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{const gone=shown[b.dataset.fdel],i=foodDay(d).indexOf(gone);if(i<0){re();return toast('Your food list had changed. Try again.')}
+  foodDay(d).splice(i,1);if(!foodDay(d).length)delete S.food[d];save();re();
+  toast((gone.label||'Food')+' removed',{label:'Undo',run:()=>{(S.food[d]=S.food[d]||[]).splice(i,0,gone);save();if(view==='today')re()}})})}
 
 // ===== plain-language explanations: every score says what it is, how it's built and what to do with it =====
 function explain(k,D){const g=S.goals,t=ymd();let d=D;if(!d){d=t;for(let i=0;i<4;i++){const x=addDays(t,-i);if(recovery(x)||sleepRec(x).hours!==null){d=x;break}}}
@@ -319,8 +322,8 @@ function screenSheet(done){const fin=()=>{closeSheet();(done||render)()};let fou
 
 // ---- boot (kept last so every script has loaded) ----
 Object.assign(window.LIFT,{screenHTML,aiJSON,buildICS,explain,coach,actsOn,exAll,aiFood});
-document.querySelectorAll('nav button').forEach(b=>b.disabled=true);$('#view').innerHTML='<div class="card mu">Restoring your saved workouts…</div>';
-Store.init({get:()=>S,cloudGet:sanitizedCloudState,adopt,onStatus}).then(()=>{storageReady=true;document.querySelectorAll('nav button').forEach(b=>b.disabled=false);render();loadHealth()});
+document.querySelectorAll('nav button,#quick').forEach(b=>b.disabled=true);$('#view').innerHTML='<div class="card mu">Restoring your saved workouts…</div>';
+Store.init({get:()=>S,cloudGet:sanitizedCloudState,adopt,onStatus}).then(()=>{storageReady=true;document.querySelectorAll('nav button,#quick').forEach(b=>b.disabled=false);render();resumeTimer();loadHealth()});
 setInterval(()=>{if(document.visibilityState==='visible'){refreshTrainingDay();loadHealth()}},60e3);
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>setInterval(()=>r.update().catch(()=>{}),30*60e3)).catch(()=>{})}
 

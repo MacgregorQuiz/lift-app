@@ -41,7 +41,7 @@ const TrainingDay=(()=>{
   return sets.map(s=>s.w+unit+' × '+s.r).join(' · ');
  }
  const actions={increase:'Try more weight',reps:'Build reps',hold:'Hold steady',manual:'Adjust manually',
-  caution:'Check last note','history-stale':'Reset baseline','equipment-review':'Check setup',new:'Find your starting weight'};
+  caution:'Check last note','history-stale':'Ease back in',lighter:'Go lighter, rebuild','equipment-review':'Check setup',new:'Find your starting weight'};
  function targetsHTML(preview){
   if(!preview)return '';
   const {workout:w,targets}=preview;
@@ -61,9 +61,13 @@ const TrainingDay=(()=>{
  // Front and rear primary muscle groups. Text names remain visible alongside.
  function map(entries){
   const trained=new Set(entries.map(e=>e.muscle));
+  return bodyMap(m=>trained.has(m)?'var(--ac)':'');
+ }
+ // colour(muscle) returns a CSS colour, or '' to leave that muscle neutral
+ function bodyMap(colour){
   const half=rear=>{
-   const region=(m,d)=>`<path fill="${trained.has(m)?'var(--ac)':'#34454c'}" d="${d}"/>`;
-   const side=`<path fill="#34454c" d="M0 20L5 19L6 24L17 29L22 40L29 56L33 74L30 82L27 81L27 74L18 56L14 48L11 62L14 76L12 103L11 114L8 134L12 141L3 141L2 134L1 104L0 78Z"/>
+   const region=(m,d)=>`<path style="fill:${colour(m)||'#4b5a68'}" d="${d}"/>`;
+   const side=`<path fill="#4b5a68" d="M0 20L5 19L6 24L17 29L22 40L29 56L33 74L30 82L27 81L27 74L18 56L14 48L11 62L14 76L12 103L11 114L8 134L12 141L3 141L2 134L1 104L0 78Z"/>
    ${region('Shoulders','M14 28Q23 27 23 41L14 38L10 31Z')}
    ${region(rear?'Triceps':'Biceps','M15 39L23 42L26 54L20 57L16 50Z')}
    ${rear?region('Back','M1 25L13 28L13 44L9 56L1 61Z')+
@@ -73,14 +77,14 @@ const TrainingDay=(()=>{
     region('Chest','M1 29L11 30L15 39L11 44L1 43Z')+
     region('Abs','M1 45L10 46L8 62L1 70Z')+
     region('Quads','M1 74L11 64L15 79L11 99L6 103L2 94Z')}`;
-   return `<g stroke="#112128" stroke-width="1.2" stroke-linejoin="round"><path fill="#40535a" d="M-7 9 Q-7 1 0 1 Q7 1 7 9L5 18L0 21L-5 18Z"/>${side}<g transform="scale(-1 1)">${side}</g></g>`;
+   return `<g stroke="#131b25" stroke-width="1.2" stroke-linejoin="round"><path fill="#5a6a78" d="M-7 9 Q-7 1 0 1 Q7 1 7 9L5 18L0 21L-5 18Z"/>${side}<g transform="scale(-1 1)">${side}</g></g>`;
   };
   return `<svg aria-hidden="true" class="muscle-map" viewBox="0 0 142 144"><g transform="translate(35 0)">${half(false)}</g><g transform="translate(107 0)">${half(true)}</g></svg>`;
  }
  function focus(preview){
   const {workout:w,targets}=preview;
   if(!targets.length)return '';
-  const i=['caution','equipment-review','increase','reps'].map(status=>targets.findIndex((t,j)=>t.status===status&&!w.entries[j].recovering)).find(i=>i>=0)??0;
+  const i=['caution','equipment-review','lighter','increase','reps'].map(status=>targets.findIndex((t,j)=>t.status===status&&!w.entries[j].recovering)).find(i=>i>=0)??0;
   const t=targets[i], e=w.entries[i];
   return `<div class="day-focus"><span class="k">${actions[t.status]} · ${esc(e.name)}</span>
    <strong>${esc(setText(e,e.sets))}</strong>
@@ -95,7 +99,7 @@ const TrainingDay=(()=>{
   const title=active?'In progress':done?'Completed today':empty?'Your program':rest?(p.tired?'Recovery day':'Scheduled rest'):p.completed?'Next workout':'Today’s workout';
   const name=empty?'Set up a workout':session.dayName||'Workout';
   const progress=active?`${logged} of ${sets.length} sets logged`:done?`${logged} sets · ${entries.length} exercises`:preview?.estimate;
-  const action=active?'Resume workout':done?'Review workout':empty?'Edit program':rest?'View workout options':'Start '+name;
+  const action=active?'Resume workout':done?'Review workout':empty?'Edit program':rest?'View workout options':'Start '+shortName(name);
   const chosen=active||done||empty?'':focus(preview);
   const previous=p.last&&!done&&!active?`<div class="day-previous">${p.completed?'Done today':'Last'} · ${esc(p.last.dayName||'Workout')} · ${fmtD(TrainingCoach.liftTime(p.last))}</div>`:'';
   const extra=done&&w?`<div class="day-previous">Up next · ${esc(w.dayName)}${p.rest?' after a rest day':''}</div>`:'';
@@ -114,7 +118,7 @@ const TrainingDay=(()=>{
    ${!train&&!rest&&(p.switched||p.tired)?why:''}
    ${w?.lowReadiness&&!active&&!done?'<p class="easy-day">Keep today easier · Keep loads comfortable. The plan already accounts for recovery.</p>':''}
    ${train?details:''}
-   ${train? (w?`<button class="big" id="start">${p.rest?'Repeat anyway · ':p.completed?'Start another · ':rest?'Train anyway · ':'Start '}${esc(w.dayName)}</button>`:''):
+   ${train? (w?`<button class="big" id="start">${p.rest?'Repeat anyway · ':p.completed?'Start another · ':rest?'Train anyway · ':'Start '}${esc(shortName(w.dayName))}</button>`:''):
     `<button class="big" id="tStart">${esc(action)}</button>`}
    <div class="day-actions">${!train?`<button data-go="${rest||active?'progress':'home'}">${rest||active?'Progress':'Workout plan'}</button>`:''}
     <button data-ai-insights="1">Ask AI coach</button></div>
@@ -147,5 +151,5 @@ const TrainingDay=(()=>{
   }
   return changes.length?`<div class="day-focus"><span class="k">Vs last matching setup</span>${changes.slice(0,3).join('')}</div>`:'';
  }
- return {prepare,selection,card,bind,targetsHTML,setText,comparisonHTML};
+ return {prepare,selection,card,bind,bodyMap,targetsHTML,setText,comparisonHTML};
 })();

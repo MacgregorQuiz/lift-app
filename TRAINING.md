@@ -94,17 +94,26 @@ Each exercise's target comes from your last matching session: same exercise, equ
 2. **Then add weight.** Once every planned set reaches the top of the range at one weight, add the exercise's increment and restart at the bottom of the range. A jump over 15% of the weight, such as 2.5 lb on a 15 lb dumbbell, is still suggested, with a note to expect reps near the bottom.
 3. **Hold** (repeat last time) when there's a real reason:
    - Health readiness says "keep today easier": poor sleep, low HRV, high resting heart rate, or you already lifted today. Readings from today or yesterday count, because exports arrive a day late.
-   - A set fell below the prescribed range. The app leaves the missed reps visible and suggests adjusting your load.
+   - A set fell below the prescribed range with one rep or none left. It repeats once. With reps left, it asks for one more rep at the same weight instead.
    - Recent direct work still marks a muscle as recovering. Reps may build but the weight stays put.
    - Last session had fewer completed sets than planned. A recovery trim lowers that session's plan, so a deliberately shorter session still counts as complete.
-   - A set went to failure (0 reps in reserve), or the top-of-range session had a set at 1 rep in reserve. That holds the weight only.
-   - Sets used different weights, the lift has no external load, or no increment is set.
+   - A set went to failure (0 reps in reserve). Four complete visits in a row with every set at the top of the range still earn more weight.
+   - Every set reached the top, but one had only 1 rep in reserve. The weight repeats once, then goes up if you reach the top again.
+   - Sets used different weights for the first time. Once two visits share the same steps between sets, such as 140 then 130, each set progresses on its own and the steps are kept.
+   - The lift has no external load, or no increment is set.
    - A note mentions pain, a failed rep or not finishing.
    - The movement is assisted or set to manual progression.
-   - The last matching session is over four weeks old: re-establish a comfortable baseline first.
-4. **Reminders, not blocks.** If reps in reserve weren't logged, or the equipment or machine isn't named, the target still progresses and the note says what to check.
+4. **Go lighter and rebuild.** The target drops by about 10%, rounded to the exercise's increment and by at least one increment, in any of these cases. If no lighter step exists, such as an empty bar or a bodyweight lift, it keeps the numbers and suggests an easier variation.
+   - You missed the rep range two visits running at the same weight without gaining a rep, or three visits running.
+   - Four matching visits at the same weight brought no extra reps, and you were not already at the top of the range.
+   - Your last matching session was more than four weeks ago.
+5. **Reminders, not blocks.** If reps in reserve weren't logged, or the equipment or machine isn't named, the target still progresses and the note says what to check.
 
-Checked by `tools/test-training-coach.cjs` (the rules) and `tools/test-progression.cjs` (eight simulated weeks following the app's own suggestions).
+Checked by `tools/test-training-coach.cjs` (the rules, plus a simulated lifter who meets misses and resets) and `tools/test-progression.cjs` (eight simulated weeks following the app's own suggestions).
+
+**Warm-ups.** The first big lift gets a full ramp. A later big lift gets one or two lighter sets if nothing has trained that muscle yet. The ramp follows the weight you set for today. Warm-up sets are not logged.
+
+**Weekly review.** Each workout records the required sets it asked for when it started, after any recovery or time adjustments. The review adds those up and points out a muscle only when under three quarters of them were done. Workouts from before this was recorded are not judged.
 
 ## Per-lift targets and guidance
 
@@ -194,6 +203,7 @@ node tools/test-training-day.cjs
 node tools/test-gym-hours.cjs
 node tools/test-recovery-plan.cjs
 node tools/test-progression.cjs
+node tools/test-glass-ui.cjs
 ```
 
 The UI test covers legacy saves, switching all three styles, customized routine restoration, reload persistence, preview/start agreement, preserving an active workout, completion, CSV output, and layouts at 320, 390, and 768 pixels. The offline test exercises service-worker installation and starting the complete Field Guide Upper A session without a connection, including its new plan module, targets and optional accessory label.
@@ -214,3 +224,9 @@ Lift ranks core days in `recovery-plan.js`. New sessions use the selected progra
 Started a workout by accident? Until you log a set, the top button reads **Cancel** and nothing is saved.
 
 These are practical recovery heuristics, not measurements of muscle damage. You can always start a different day from the Train screen.
+
+## Records and calendar
+
+Progress lists the best estimated one-rep max for each lift and equipment setup. A lift needs a second visit before a best is marked **New**. History starts with a 16-week calendar shaded by completed sets, with other activities outlined. An exercise’s history also shows what its best set suggests at 5, 8, 10 and 12 reps. Those are near-maximal estimates and do not change set targets.
+
+Interface rules are in `DESIGN.md`.

@@ -6,6 +6,9 @@ const Review=(()=>{
  const span=off=>{const ws=addDays(ymd(weekStart()),-7*off);return{ws,we:addDays(ws,6),days:[...Array(7)].map((_,i)=>addDays(ws,i)).filter(d=>d<=ymd())}};
  function prsIn(ss){const out=[];for(const s of ss)for(const e of s.entries){const d=e.sets.filter(x=>x.done);if(!d.length)continue;const prev=bestE1(e,s.id);const cur=Math.max(...d.map(x=>e1rm(+x.w,+x.r)));if(prev>0&&cur>prev)out.push({name:e.name,cur:r1(cur),prev:r1(prev)})}
   const best=new Map();for(const p of out)if(!best.has(p.name)||best.get(p.name).cur<p.cur)best.set(p.name,p);return[...best.values()]}
+ // required sets per muscle, as recorded when each workout started; null when any workout has no such record
+ function askedIn(ss){const core=WorkoutPlan.requiredSessions(ss,S.days);if(!core.length||core.some(s=>!s.asked))return null;
+  const m={};for(const s of core)for(const[k,n]of Object.entries(s.asked))m[k]=(m[k]||0)+n;return m}
  function week(off){const{ws,we,days}=span(off),lo=ymdToT(ws),hi=ymdToT(addDays(we,1)),g=S.goals;
   const ss=S.sessions.filter(s=>s.date>=lo&&s.date<hi).sort((a,b)=>a.date-b.date);let sets=0,vol=0;const mus={};
   for(const s of ss)for(const e of s.entries)for(const x of e.sets)if(x.done){vol+=volumeOf(e,x);if(Recovery.hardSet(x)){sets++;mus[e.muscle||'Other']=(mus[e.muscle||'Other']||0)+1}}
@@ -14,20 +17,20 @@ const Review=(()=>{
   const fd=days.filter(d=>foodDay(d).length),pro=fd.filter(d=>foodTot(d).p>=g.protein).length;
   const ser=withMA(weightSeries()),at=d=>[...ser].reverse().find(p=>p.date<=d);const w1=at(we),w0=at(addDays(ws,-1));
   const hr=weekRate(off);
-  return{ws,we,n:days.length,lifts:weekCount(lo),goal:g.lifts,sets,vol,mus,acts,prs:prsIn(ss),
+  return{ws,we,n:days.length,lifts:weekCount(lo),asked:askedIn(ss),goal:g.lifts,sets,vol,mus,acts,prs:prsIn(ss),
    rec:avgOf(recs.map(r=>r.score)),recN:recs.length,green:recs.filter(r=>r.band==='g').length,red:recs.filter(r=>r.band==='r').length,
    sleep:avgOf(sl),sleepN:sl.length,sleepHit:sl.filter(h=>h>=g.sleep-.25).length,
    foodDays:fd.length,proHit:pro,kcal:avgOf(fd.map(d=>foodTot(d).k)),
    dw:w1&&w0&&w1.date>ws?w1.ma-w0.ma:null,wEnd:w1?w1.ma:null,habit:hr.p,habitPer:hr.per}}
  // a single, concrete thing to do next week, most important first
- function focus(w,partial){const g=S.goals,under=MUSCLES.filter(m=>(w.mus[m]||0)<8&&['Chest','Back','Shoulders','Quads','Hamstrings'].includes(m));
+ function focus(w,partial){const g=S.goals,under=Object.entries(w.asked||{}).filter(([m,n])=>(w.mus[m]||0)<n*.75).sort((a,b)=>(w.mus[a[0]]||0)/a[1]-(w.mus[b[0]]||0)/b[1]).slice(0,2);
   if(partial&&w.lifts<w.goal){const k=w.goal-w.lifts;return['Train',`${k} more session${k>1?'s':''} by Sunday`,`You've done ${w.lifts} of ${w.goal}. ${k>1?'Book them in':'Book it in'} now so the week closes out complete.`]}
   if(partial)return['Push','Finish the week strong','Sessions are on track. Hit your protein and get to bed on time through Sunday.'];
   if(w.lifts<w.goal)return['Train',`Get all ${w.goal} sessions in`,`You made ${w.lifts} of ${w.goal}. Put next week's sessions in your calendar now (More › Reminders), and if a day falls through, do the next workout the following day rather than skipping it.`];
   if(w.sleepN>=3&&w.sleep<g.sleep-.5)return['Sleep',`Average ${hm(w.sleep)} a night`,`That's ${hm(g.sleep-w.sleep)} short of your ${g.sleep} h need each night. Lights out by ${fmtBed(g.bed)} is the single biggest lever on recovery and on how your lifts move.`];
   if(w.foodDays>=3&&w.proHit<Math.min(5,w.foodDays))return['Fuel',`Protein hit on ${w.proHit} of ${w.foodDays} logged days`,`Aim for 5 days at ${g.protein} g. The easiest fix is a shake with your first meal plus protein at every meal.`];
   if(w.foodDays<3)return['Fuel','Log what you eat on 5 days',`You logged food on ${w.foodDays} day${w.foodDays===1?'':'s'}. Without it the calorie and protein targets are guesses. Saying “chicken bowl, large” in Log food takes ten seconds.`];
-  if(under.length)return['Program',`More work for ${under.slice(0,2).join(' and ')}`,`${under.slice(0,2).map(m=>`${m}: ${w.mus[m]||0} hard sets`).join(', ')}. Add one or two sets of a lift you already do for ${under.length>1?'them':'it'} until each reaches about 10 a week.`];
+  if(under.length)return['Program',`Finish your ${under.map(x=>x[0].toLowerCase()).join(' and ')} sets`,`${under.map(([m,n])=>`${m}: ${w.mus[m]||0} of ${n} planned hard sets`).join(', ')}. Do the sets already in your plan before adding anything new.`];
   const low=(w.habitPer||[]).filter(x=>x.b>=3).sort((a,b)=>a.a/a.b-b.a/b.b)[0];
   if(low&&low.a/low.b<.6)return['Habits',`Make “${low.h.name}” stick`,`Done ${low.a} of ${low.b} days. Tie it to its cue (${S.cues[low.h.stack]||'your routine'}) and don't miss twice in a row.`];
   return['Push','Earn a weight jump',`Everything is on track. Pick your two main lifts and aim to hit the top of the rep range on every set, so they're due an increase next time.`]}
