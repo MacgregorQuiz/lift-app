@@ -22,6 +22,7 @@ How the interface is built, so later changes stay consistent. Training rules liv
 - Gold is the action colour, with one filled gold button per screen. Other actions are plain glass.
 - Status: laurel is good, amber warns, vermilion is bad. Amethyst is sleep and lapis is activity.
 - Chart series are gold `#c0902f`, red `#cc4b50`, lapis `#4f7fdc`, laurel `#7fa650`, in that order, checked for colour-blind separation on the dark panels. They are fills: text beside them uses the text colours.
+- Canvas charts draw through `ChartTouch.fit`, in CSS pixels at the size shown, so labels never stretch or blur. Do not give a chart canvas a fixed `width` or `height` attribute.
 - Labels are sentence case. Text is 11 px or larger, apart from chart axes, and at least 4.5:1 against the pixels behind it.
 - The calendar's four golds run dark to light and were checked for even steps against the card colour.
 

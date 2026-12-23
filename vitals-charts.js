@@ -13,7 +13,8 @@ const VC=(()=>{
  const pathOf=(pts,X,Y)=>{let p='',on=false;pts.forEach((q,i)=>{if(q.v===null)return;p+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(q.v).toFixed(1);on=true});return p};
  const TD={}; // per-tile chart data for hover/touch
  const uid=()=>'g'+Math.random().toString(36).slice(2,8);
- // compact tile chart (150×40 so the end dot stays round)
+ // compact tile chart, stretched to its tile. Dots are round line caps, which never stretch.
+ const spot=(x,y)=>`M${x.toFixed(1)} ${y.toFixed(1)}h.01`;
  function tile(key,col,lo,n){const pts=series(key,lo,n),vs=pts.filter(p=>p.v!==null).map(p=>p.v);if(vs.length<2)return'<div class="spk mu sm">'+(vs.length?'1 reading':'no readings')+'</div>';
   const nm=normal(key),all=vs.concat(nm?[nm.lo,nm.hi]:[]);let a=Math.min(...all),b=Math.max(...all);if(a===b){a-=1;b+=1}const pad=(b-a)*.12;a-=pad;b+=pad;
   const W=150,Hh=40,X=i=>pts.length===1?W/2:i/(pts.length-1)*W,Y=v=>Hh-2-(v-a)/(b-a)*(Hh-4);const line=pathOf(pts,X,Y),id=uid();TD[key]={pts,X,Y,weekly:n>90};
@@ -21,8 +22,8 @@ const VC=(()=>{
   return`<svg class="vt-chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.35"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient></defs>
    ${nm?`<rect x="0" y="${Y(nm.hi).toFixed(1)}" width="${W}" height="${Math.max(1,Y(nm.lo)-Y(nm.hi)).toFixed(1)}" fill="rgba(255,240,212,.06)"/>`:''}
    <path d="${line} L${X(li).toFixed(1)} ${Hh} L${X(fi).toFixed(1)} ${Hh} Z" fill="url(#${id})"/><path d="${line}" fill="none" style="stroke:${col}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-   <circle cx="${X(li).toFixed(1)}" cy="${Y(vs[vs.length-1]).toFixed(1)}" r="2.6" style="fill:${col}" stroke="#1e1810" stroke-width="1.2"/>
-   <line class="vt-cl" x1="0" x2="0" y1="0" y2="${Hh}" stroke="#fff" stroke-opacity=".6" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/><circle class="vt-cd" r="3" style="fill:#fff" visibility="hidden"/></svg>`}
+   <g fill="none" stroke-linecap="round"><path d="${spot(X(li),Y(vs[vs.length-1]))}" stroke="#1e1810" stroke-width="9" vector-effect="non-scaling-stroke"/><path d="${spot(X(li),Y(vs[vs.length-1]))}" style="stroke:${col}" stroke-width="6.5" vector-effect="non-scaling-stroke"/></g>
+   <line class="vt-cl" x1="0" x2="0" y1="0" y2="${Hh}" stroke="#fff" stroke-opacity=".6" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/><path class="vt-cd" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke" visibility="hidden"/></svg>`}
  // weekday averages (Mon..Sun) over the range
  function weekdays(key,lo,n){const b=[...Array(7)].map(()=>[]);for(let i=0;i<n;i++){const d=addDays(lo,i),v=val(key,d);if(v!==null)b[(new Date(ymdToT(d)).getDay()+6)%7].push(v)}return b.map(mean)}
  const WDN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],WDL=['Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays','Sundays'];
@@ -81,7 +82,7 @@ const VC=(()=>{
   V.querySelectorAll('.vt[data-vk]').forEach(el=>{const key=el.dataset.vk,d=TD[key],m=list.find(x=>x[0]===key);const svg=el.querySelector('.vt-chart');if(!d||!svg||!m)return;
    const foot=el.querySelector('.vt-foot'),orig=foot.innerHTML,cl=svg.querySelector('.vt-cl'),cd=svg.querySelector('.vt-cd'),vals=d.pts.map(p=>p.v),f=v=>m[3]?r1(v):fmtN(v);
    ChartTouch.scrub(el,{tapToOpen:true,onTap:()=>detail(m),pick:cx=>{const r=svg.getBoundingClientRect();if(!r.width)return;let i=Math.round(Math.max(0,Math.min(1,(cx-r.left)/r.width))*(vals.length-1));i=ChartTouch.nearest(vals,i);if(i<0)return;
-     const p=d.pts[i];cl.setAttribute('x1',d.X(i));cl.setAttribute('x2',d.X(i));cl.setAttribute('visibility','visible');cd.setAttribute('cx',d.X(i));cd.setAttribute('cy',d.Y(p.v));cd.setAttribute('visibility','visible');
+     const p=d.pts[i];cl.setAttribute('x1',d.X(i));cl.setAttribute('x2',d.X(i));cl.setAttribute('visibility','visible');cd.setAttribute('d',spot(d.X(i),d.Y(p.v)));cd.setAttribute('visibility','visible');
      foot.innerHTML=`<span style="color:var(--tx)">${d.weekly?'wk of ':''}${new Date(ymdToT(p.d)).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><b style="color:var(--tx)">${f(p.v)} ${esc(m[2])}</b>`},
     leave:()=>{foot.innerHTML=orig;cl.setAttribute('visibility','hidden');cd.setAttribute('visibility','hidden')}})});
   const rb=V.querySelector('.rbars');if(rb&&bars)ChartTouch.scrub(rb,{pick:cx=>{const i=Math.min(bars.length-1,Math.floor(ChartTouch.frac(rb,cx)*bars.length));recTip(bars,cn,i)}})}
