@@ -102,7 +102,7 @@ const {chromium}=require('playwright');
   assert.match(data.estimate,/5 sets/);
   await p.click('#start');
   assert.equal(await p.evaluate(()=>S.active.entries[1].sets.length),2);
-  await p.click('#gmBusy');assert.match(await p.innerText('.gm-name'),/curl/i);
+  await p.click('#gmBusy');await p.click('#swLater');assert.match(await p.innerText('.gm-name'),/curl/i);
   await p.click('#gmLog');await p.click('#gmLog');
   assert.match(await p.innerText('.gm-name'),/press/i);
   await p.evaluate(()=>go('progress'));

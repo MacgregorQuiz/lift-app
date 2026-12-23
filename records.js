@@ -32,7 +32,7 @@ const Records=(()=>{
  function repTargets(e,best){
   if(!(best>0)||TrainingCoach.suggestion(e.notes,e))return'';
   const step=e.inc>0?+e.inc:5;
-  const at=r=>Math.floor(best/(1+r/30)/step+1e-9)*step;
+  const gym=gymLoads(e),at=r=>{const w=best/(1+r/30);return gym?(gym.list[0]<=w?gym.fit(w):0):Math.floor(w/step+1e-9)*step};
   if(at(12)<=0)return'';
   return `<div class="k" style="margin-top:14px">What that best suggests you could lift · ${lbs(e)}</div>
    <div class="reps">${[5,8,10,12].map(r=>`<div><b>${r1(at(r))}</b><span class="mu sm">× ${r} reps</span></div>`).join('')}</div>
