@@ -24,5 +24,9 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const s0=await sig('#sch');[x,y]=await box('#sch',.4,.5);await p.touchscreen.tap(x,y);assert.notEqual(await sig('#sch'),s0,'sleep bars react to tap');
  await p.click('[data-go="body"]');await p.evaluate(()=>document.querySelector('#wch').scrollIntoView({block:'center'}));await p.waitForTimeout(100);
  const w0=await sig('#wch');[x,y]=await box('#wch',.5,.5);await p.mouse.move(x,y);assert.notEqual(await sig('#wch'),w0,'weight chart reacts to hover');
+ // charts are drawn at the size shown, so text and dots are never stretched, and redrawn when the phone turns
+ const even=async where=>{const l=await p.evaluate(()=>[...document.querySelectorAll('canvas')].filter(c=>c.clientWidth).map(c=>({id:c.id,x:c.width/c.clientWidth,y:c.height/c.clientHeight,d:devicePixelRatio})));assert.ok(l.length,where+' has charts');for(const c of l){assert.ok(Math.abs(c.x-c.y)<.02,`${where} #${c.id} is stretched ${c.x}/${c.y}`);assert.ok(c.x>=c.d-.02,`${where} #${c.id} is blurry`)}};
+ for(const[w,h]of[[390,844],[844,390],[320,568],[1280,860]]){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(250);await even('body '+w)}
+ await p.setViewportSize({width:390,height:844});await p.click('[data-go="sleep"]');await p.waitForTimeout(200);await even('sleep 390');
  assert.deepEqual(errs,[]);console.log('PASS: hover/touch reading on tiles, detail chart, recovery bars and canvas charts');
  }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

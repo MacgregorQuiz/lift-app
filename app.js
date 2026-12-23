@@ -171,11 +171,11 @@ function progress(){$('#title').textContent='Train';$('#sub').textContent='Progr
  for(const s of S.sessions)if(s.date>=ws&&s.date<=Date.now())for(const e of s.entries)cnt[e.muscle||'Other']=(cnt[e.muscle||'Other']||0)+e.sets.filter(Recovery.hardSet).length;
  const st=variants.filter(stalled);
  $('#view').innerHTML=trainSeg('progress')+progressReport(variants)+Records.html()+trainingInsightHTML()+`<div class="card"><select id="exSel" style="width:100%">${variants.map(e=>`<option value="${esc(TrainingCoach.key(e))}" ${TrainingCoach.key(e)===progSel?'selected':''}>${esc(e.name+' · '+equipmentLabel(e))}</option>`).join('')}</select>
- <canvas id="ch" width="700" height="400"></canvas><div id="chLegend" class="row sm wrap" style="gap:14px"><span><span style="color:#c0902f">●</span> est. 1RM</span><span><span style="color:#4f7fdc">●</span> top weight</span><span id="chInfo" class="mu"></span></div></div>
+ <canvas id="ch"></canvas><div id="chLegend" class="row sm wrap" style="gap:14px"><span><span style="color:#c0902f">●</span> est. 1RM</span><span><span style="color:#4f7fdc">●</span> top weight</span><span id="chInfo" class="mu"></span></div></div>
  ${weeklySetsHTML(cnt)}
  <div class="card"><b>Worth reviewing</b> <span class="mu sm">No total rep gain across four matching sessions at the same loads</span>${st.length?st.map(n=>`<div style="margin-top:8px"><span class="stall">CHECK</span> ${esc(n.name+' · '+equipmentLabel(n))}</div>`).join('')+'<div class="mu sm" style="margin-top:8px">Their next targets adjust to get them moving again. Check rest, technique and reps in reserve before changing volume.</div>':'<div class="mu sm" style="margin-top:6px">None — keep pushing.</div>'}</div>`;
  $('#exSel').onchange=e=>{progSel=e.target.value;progress()};Records.bind();drawChart()}
-function drawChart(){const c=$('#ch');const x=c.getContext('2d');const selected=exerciseVariants().find(e=>TrainingCoach.key(e)===progSel);const h=selected?hist(selected):[];const W=c.width,H=c.height,p=40;x.clearRect(0,0,W,H);
+function drawChart(){const c=$('#ch');if(!c)return;const selected=exerciseVariants().find(e=>TrainingCoach.key(e)===progSel);const h=selected?hist(selected):[];
  if(selected&&!TrainingCoach.comparableLoad(selected,h)){
   c.hidden=true;
   $('#chLegend').innerHTML=`<span class="mu">Manual progression · compare reps at the same assistance or difficulty.</span>`+
@@ -184,12 +184,12 @@ function drawChart(){const c=$('#ch');const x=c.getContext('2d');const selected=
  }
  const pts=h.map(s=>({d:s.date,e:Math.max(...s.sets.map(t=>e1rm(+t.w,+t.r))),w:Math.max(...s.sets.map(t=>+t.w))}));
  $('#chInfo').textContent=pts.length?`best ${r1(Math.max(...pts.map(p=>p.e)))} lb${selected&&stalled(selected)?' · STALL':''}`:'';
- x.font='600 22px -apple-system,Inter,"Segoe UI",sans-serif';x.fillStyle=cssv('--mu');
- if(!pts.length){x.fillText('No data yet — log a session.',p,H/2);return}
- const vs=pts.flatMap(p=>[p.e,p.w]);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi-lo<10){lo-=5;hi+=5}lo=Math.max(0,lo-5);
- const X=i=>pts.length===1?W/2:p+i*(W-2*p)/(pts.length-1),Y=v=>H-p-(v-lo)/(hi-lo)*(H-2*p);
- x.strokeStyle=cssv('--grid');x.lineWidth=1;for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;x.beginPath();x.moveTo(p,Y(v));x.lineTo(W-10,Y(v));x.stroke();x.fillText(Math.round(v),0,Y(v)+7)}
- for(const[k,col]of[['e','#c0902f'],['w','#2c9cff']]){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=4;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(X(i),Y(q[k])):x.moveTo(X(i),Y(q[k])));x.stroke();pts.forEach((q,i)=>{x.beginPath();x.arc(X(i),Y(q[k]),6,0,7);x.fill()})}
+ const{x,W,H}=ChartTouch.fit(c,drawChart),mute=cssv('--mu');
+ if(!pts.length){x.fillStyle=mute;x.fillText('No data yet — log a session.',4,H/2);return}
+ const vs=pts.flatMap(p=>[p.e,p.w]);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi-lo<10){lo-=5;hi+=5}lo=Math.max(0,lo-(hi-lo)*.06);hi+=(hi-lo)*.06;
+ const Y=v=>H-24-(v-lo)/(hi-lo)*(H-32),p=ChartTouch.axis(x,W,ChartTouch.ticks(lo,hi),Y,mute,cssv('--grid')),X=i=>pts.length===1?(p+W)/2:p+6+i*(W-p-13)/(pts.length-1);
+ ChartTouch.dates(x,H,pts.map((q,i)=>[q.d,X(i)]),mute);
+ for(const[k,col]of[['e','#c0902f'],['w','#4f7fdc']]){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=2;x.lineJoin='round';x.beginPath();pts.forEach((q,i)=>i?x.lineTo(X(i),Y(q[k])):x.moveTo(X(i),Y(q[k])));x.stroke();pts.forEach((q,i)=>{x.beginPath();x.arc(X(i),Y(q[k]),3,0,7);x.fill()})}
  ChartTouch.canvas(c,pts.map((q,i)=>({x:X(i),y:Y(q.e),label:`${new Date(q.d).toLocaleDateString([],{month:'short',day:'numeric'})} · 1RM ${r1(q.e)} · top ${q.w} lb`})),'#c0902f')}
 function history(){WLog.render()}
 
@@ -253,7 +253,7 @@ function data(){$('#title').textContent='More';$('#sub').textContent='Memory & s
  <button id="gSave" style="width:100%;margin-top:10px">Save goals</button><div class="mu sm" style="margin-top:6px">Gain = target lb per week. Every score, ring and habit uses these.</div></div>
  <h2>Backup files</h2><div class="card"><div class="row wrap"><button id="xj">Export JSON</button><button id="xc">Workouts CSV</button><button id="cp">Copy CSV</button><button id="xh">Habits CSV</button></div>
  <div class="k" style="margin-top:14px">Import JSON</div><div class="mu sm">Replaces all data on this device.</div><input type="file" id="imp" accept=".json,application/json" style="margin-top:8px;width:100%;padding-top:10px"></div>
- <button class="danger" id="wipe" style="width:100%;margin-top:14px">Erase all workouts</button><div class="mu sm" style="margin-top:14px;text-align:center">Lift v38</div>`;
+ <button class="danger" id="wipe" style="width:100%;margin-top:14px">Erase all workouts</button><div class="mu sm" style="margin-top:14px;text-align:center">Lift v39</div>`;
  Store.snaps().then(l=>{const sel=$('#snapSel');if(!sel||view!=='data')return;sel.innerHTML=l.length?l.map(x=>`<option value="${x.key}">${x.key==='before-restore'?'Before last restore/sync':fmtD(ymdToT(x.key))} · ${x.n} workouts</option>`).join(''):'<option value="">None yet</option>'});
  $('#snapGo').onclick=()=>{const k=$('#snapSel').value;if(!k)return;if(confirm('Replace the data on this device with this restore point? Your current data is kept as "Before last restore".'))Store.restore(k).catch(e=>alert(e.message))};
  if(s.linked){$('#syNow').onclick=()=>Store.sync();$('#syOff').onclick=()=>{if(confirm('Stop syncing? Data stays on this device and in your gist.'))Store.disconnect()}}
@@ -443,14 +443,14 @@ function body(){const g=S.goals;const d=ymd();$('#title').textContent='Health';$
  $('#view').innerHTML=healthSeg('body')+`<div class="card"><div class="k">${todayE?'Today’s weigh-in ✓':'Log today’s weigh-in'}</div>
  <div class="bigstep"><button data-ws="-0.2">−</button><input id="wIn" inputmode="decimal" value="${r1(def)}"><button data-ws="0.2">+</button></div><div class="mu sm" style="text-align:center;margin-top:-6px">lb</div>
  <div class="f" style="grid-template-columns:1fr auto;align-items:end"><label>Body fat % (optional)<input id="bfIn" type="number" inputmode="decimal" step="0.1" value="${todayE&&num(todayE.bf)!==null?todayE.bf:''}" placeholder="—"></label><button id="wSave" style="background:var(--btn);color:var(--on-ac);border:0;padding:0 26px">Save</button></div></div>
- <div class="card"><div class="row sp"><div class="k">Weight</div><span class="mu sm">${ser.length} entries</span></div><canvas id="wch" width="700" height="400"></canvas>
+ <div class="card"><div class="row sp"><div class="k">Weight</div><span class="mu sm">${ser.length} entries</span></div><canvas id="wch"></canvas>
  <div class="row sm" style="gap:14px"><span><span style="color:#4f7fdc">●</span> daily</span><span><span style="color:#cc4b50">●</span> 7-day avg</span><span class="mu">${lw?'avg '+r1(lw.ma)+' lb':''}</span></div></div>
  <div class="card"><div class="row sp"><div class="k">Weekly rate</div><b class="num" id="rate">${rate===null?'—':(rate>=0?'+':'')+r1(rate)+' lb/wk'}</b></div>
  <div style="position:relative;height:14px;border-radius:7px;background:var(--glass2);margin:14px 0 4px"><div style="position:absolute;top:0;bottom:0;left:${pos(g.gainLo)}%;width:${pos(g.gainHi)-pos(g.gainLo)}%;background:rgba(230,192,113,.45);border-radius:7px"></div>${rate===null?'':`<div style="position:absolute;top:-4px;width:6px;height:22px;border-radius:3px;background:var(--tx);left:calc(${pos(rate)}% - 3px);box-shadow:0 0 8px rgba(0,0,0,.4)"></div>`}</div>
  <div class="row sp mu sm"><span>−0.5</span><span>goal ${g.gainLo}–${g.gainHi}</span><span>+1.0</span></div><div style="margin-top:8px" id="tip">${rateTip(rate)}</div></div>
  ${compHTML()}<h2>Measurements</h2><div class="card"><div class="f" style="grid-template-columns:repeat(4,1fr)">${MEAS.map(([k,l])=>`<label>${l} in<input data-m="${k}" type="number" inputmode="decimal" step="0.1" placeholder="${lastM(k)??'—'}"></label>`).join('')}</div>
  <button id="mAdd" style="width:100%;margin-top:10px">Save measurements</button>
- <div class="seg" style="margin-top:12px">${MEAS.map(([k,l])=>`<button data-ms="${k}" class="${k===measSel?'on':''}">${l}</button>`).join('')}</div><canvas id="mch" width="700" height="300" style="height:150px"></canvas></div>
+ <div class="seg" style="margin-top:12px">${MEAS.map(([k,l])=>`<button data-ms="${k}" class="${k===measSel?'on':''}">${l}</button>`).join('')}</div><canvas id="mch" style="height:150px"></canvas></div>
  <h2>Recent</h2><div class="card">${ser.slice(-10).reverse().map(p=>`<div class="row sp" style="padding:6px 0;border-top:1px solid var(--grid)"><span>${fmtD(ymdToT(p.date))}</span><span class="num"><b>${r1(p.lb)}</b> lb${p.bf!==null?` · ${r1(p.bf)}%`:''} <span class="mu sm">${p.src==='health'?'Health':'manual'}</span>${p.src==='manual'?` <button class="mini danger" data-wdel="${p.date}">✕</button>`:''}</span></div>`).join('')||'<div class="mu">No weigh-ins yet. Step on the Renpho and log it above.</div>'}</div>`;
  const V=$('#view');
  V.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
@@ -461,15 +461,15 @@ function body(){const g=S.goals;const d=ymd();$('#title').textContent='Health';$
   if(b.dataset.ms){measSel=b.dataset.ms;return body()}};
  lineChart($('#wch'),ser.slice(-90).map(p=>({t:ymdToT(p.date),a:p.lb,b:p.ma})),['#4f7fdc','#cc4b50'],'No weigh-ins yet',null,'lb');
  drawLF();lineChart($('#mch'),lm.filter(x=>num(x[measSel])).map(x=>({t:ymdToT(x.date),a:x[measSel]})),['#4f7fdc'],'No '+measSel+' measurements yet',null,'in')}
-function lineChart(c,pts,cols,empty,band,unit=''){const x=c.getContext('2d');const W=c.width,Hh=c.height,p=46;x.clearRect(0,0,W,Hh);x.font='600 22px -apple-system,Inter,"Segoe UI",sans-serif';x.fillStyle=cssv('--mu');
- if(!pts.length){x.fillText(empty,p,Hh/2);return}const vs=pts.flatMap(q=>[q.a,q.b].filter(v=>v!=null)).concat(band?[band.lo,band.hi]:[]);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi-lo<2){lo-=1;hi+=1}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
- const t0=pts[0].t,t1=pts[pts.length-1].t;const X=t=>t1===t0?W/2:p+(t-t0)/(t1-t0)*(W-p-14),Y=v=>Hh-28-(v-lo)/(hi-lo)*(Hh-46);
- x.strokeStyle=cssv('--grid');x.lineWidth=1;for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3;x.beginPath();x.moveTo(p,Y(v));x.lineTo(W-6,Y(v));x.stroke();x.fillText(r1(v),0,Y(v)+7)}
- if(band){x.fillStyle='rgba(230,192,113,.16)';if(cols[0]==='#cc4b50')x.fillStyle='rgba(204,75,80,.14)';x.fillRect(p,Y(band.hi),W-p-6,Y(band.lo)-Y(band.hi));x.fillStyle=cssv('--mu')}
- x.fillText(new Date(t0).toLocaleDateString([],{month:'short',day:'numeric'}),p,Hh-2);if(t1!==t0){const s=new Date(t1).toLocaleDateString([],{month:'short',day:'numeric'});x.fillText(s,W-x.measureText(s).width-6,Hh-2)}
- const a=pts.map(q=>[X(q.t),Y(q.a)]);x.fillStyle=cols[0];a.forEach(([u,v])=>{x.beginPath();x.arc(u,v,cols.length>1?5:7,0,7);x.fill()});
+function lineChart(c,pts,cols,empty,band,unit=''){const{x,W,H:Hh}=ChartTouch.fit(c,()=>lineChart(c,pts,cols,empty,band,unit)),mute=cssv('--mu');
+ if(!pts.length){x.fillStyle=mute;x.fillText(empty,4,Hh/2);return}const vs=pts.flatMap(q=>[q.a,q.b].filter(v=>v!=null)).concat(band?[band.lo,band.hi]:[]);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi-lo<2){lo-=1;hi+=1}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+ const Y=v=>Hh-24-(v-lo)/(hi-lo)*(Hh-32),p=ChartTouch.axis(x,W,ChartTouch.ticks(lo,hi),Y,mute,cssv('--grid'));
+ const t0=pts[0].t,t1=pts[pts.length-1].t,X=t=>t1===t0?(p+W)/2:p+6+(t-t0)/(t1-t0)*(W-p-13);
+ if(band){x.fillStyle=cols[0]==='#cc4b50'?'rgba(204,75,80,.14)':'rgba(230,192,113,.16)';x.fillRect(p,Y(band.hi),W-p,Y(band.lo)-Y(band.hi))}
+ ChartTouch.dates(x,Hh,pts.map(q=>[q.t,X(q.t)]),mute);
+ const a=pts.map(q=>[X(q.t),Y(q.a)]);x.fillStyle=cols[0];a.forEach(([u,v])=>{x.beginPath();x.arc(u,v,cols.length>1?2.5:3.5,0,7);x.fill()});
  const ln=(arr,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.lineJoin='round';x.beginPath();arr.forEach(([u,v],i)=>i?x.lineTo(u,v):x.moveTo(u,v));x.stroke()};
- if(cols.length>1)ln(pts.filter(q=>q.b!=null).map(q=>[X(q.t),Y(q.b)]),cols[1],5);else ln(a,cols[0],4);
+ if(cols.length>1)ln(pts.filter(q=>q.b!=null).map(q=>[X(q.t),Y(q.b)]),cols[1],2.5);else ln(a,cols[0],2);
  ChartTouch.canvas(c,pts.map(q=>({x:X(q.t),y:Y(q.a),label:`${new Date(q.t).toLocaleDateString([],{month:'short',day:'numeric'})} · ${r1(q.a)}${unit?' '+unit:''}${q.b!=null?' · avg '+r1(q.b):''}`})),cols[0])}
 
 // ===== v4: sleep + composition =====
@@ -502,9 +502,9 @@ function sleepView(){const g=S.goals;const d=ymd();$('#title').textContent='Heal
  :`<div class="k">Sleep</div><div class="mu" style="margin-top:6px">No sleep data yet. It appears here once your watch syncs through Health, or log a night below.</div>`}</div>
  <div class="grid2"><div class="card"><div class="row sp"><div class="k">Sleep debt</div><button class="info" data-ex="debt">i</button></div><div class="stat" id="debt">${debt.n?hm(debt.debt):'—'}</div><div class="mu sm">${debt.n?`short of your ${g.sleep} h need over the last ${debt.n} tracked night${debt.n>1?'s':''}`:'no nights tracked'}</div></div>
  <div class="card"><div class="row sp"><div class="k">Bedtime</div><button class="info" data-ex="cons">i</button></div><div class="stat" id="cons">${con?'±'+Math.round(con.sd)+'<span class="mu sm"> min</span>':'—'}</div><div class="mu sm">${con?`${con.label} · usually ${fmtMin(con.avg)}${con.wsd!==null?' · wake ±'+Math.round(con.wsd)+' min':''}`:'needs 3+ nights'}</div></div></div>
- <div class="card"><div class="row sp"><div class="k">Duration</div><div class="seg" style="margin:0;width:120px"><button data-sr="7" class="${sleepRange===7?'on':''}">7d</button><button data-sr="30" class="${sleepRange===30?'on':''}">30d</button></div></div><canvas id="sch" width="700" height="360" style="height:180px"></canvas></div>
- ${hrvB||rhrB?`<div class="card"><div class="k">${source.label} · 30 days</div><canvas id="hrvch" width="700" height="300" style="height:150px"></canvas><div class="mu sm">${hrvB?`baseline ${Math.round(hrvB.mu)} ms (band = ±1 SD)`:'not enough HRV data'}</div>
- <div class="k" style="margin-top:12px">Resting HR · 30 days</div><canvas id="rhrch" width="700" height="300" style="height:150px"></canvas><div class="mu sm">${rhrB?`baseline ${Math.round(rhrB.mu)} bpm`:'not enough resting-HR data'}</div></div>`:''}
+ <div class="card"><div class="row sp"><div class="k">Duration</div><div class="seg" style="margin:0;width:120px"><button data-sr="7" class="${sleepRange===7?'on':''}">7d</button><button data-sr="30" class="${sleepRange===30?'on':''}">30d</button></div></div><canvas id="sch" style="height:180px"></canvas></div>
+ ${hrvB||rhrB?`<div class="card"><div class="k">${source.label} · 30 days</div><canvas id="hrvch" style="height:150px"></canvas><div class="mu sm">${hrvB?`baseline ${Math.round(hrvB.mu)} ms (band = ±1 SD)`:'not enough HRV data'}</div>
+ <div class="k" style="margin-top:12px">Resting HR · 30 days</div><canvas id="rhrch" style="height:150px"></canvas><div class="mu sm">${rhrB?`baseline ${Math.round(rhrB.mu)} bpm`:'not enough resting-HR data'}</div></div>`:''}
  <div class="card"><div class="k">Log last night manually</div><div class="mu sm">For nights you didn't wear the watch. Manual entries win over Health for that date.</div>
  <div class="f" style="grid-template-columns:1fr 1fr 1fr;align-items:end"><label>Bedtime<input id="sBed" type="time" value="${m.bed?String(m.bed).slice(11,16):''}"></label><label>Wake<input id="sWake" type="time" value="${m.wake?String(m.wake).slice(11,16):''}"></label><label>Score<input id="sScore" type="number" inputmode="numeric" value="${num(m.score)??''}" placeholder="opt."></label></div>
  <div class="row" style="margin-top:8px"><button id="sSave" style="flex:1;background:var(--btn);color:var(--on-ac);border:0">Save night</button>${num(m.sleep)!==null?'<button class="danger" id="sClr">Clear</button>':''}</div><div class="mu sm" id="sMsg"></div></div>`;
@@ -515,12 +515,13 @@ function sleepView(){const g=S.goals;const d=ymd();$('#title').textContent='Heal
   if(b.id==='sClr'){const o=S.manual[d];delete o.sleep;delete o.bed;delete o.wake;delete o.score;if(!Object.keys(o).length)delete S.manual[d];save();return sleepView()}};
  barChart($('#sch'),sleepNights(sleepRange).map(x=>({d:x.date,v:x.hours})),g.sleep);
  if($('#hrvch')){const hs=H.days.filter(x=>x.date>=addDays(d,-30));lineChart($('#hrvch'),hs.filter(x=>metricValue(x,source.key)!==null).map(x=>({t:ymdToT(x.date),a:x[source.key]})),['#c0902f'],'No HRV data',hrvB,'ms');lineChart($('#rhrch'),hs.filter(x=>num(x.restingHR)!==null).map(x=>({t:ymdToT(x.date),a:x.restingHR})),['#cc4b50'],'No resting-HR data',rhrB,'bpm')}}
-function barChart(c,pts,goal){const x=c.getContext('2d');const W=c.width,Hh=c.height,p=40,bot=30;x.clearRect(0,0,W,Hh);x.font='600 21px -apple-system,Inter,"Segoe UI",sans-serif';x.fillStyle=cssv('--mu');
- if(!pts.some(q=>q.v!==null)){x.fillText('No sleep data in this range',p,Hh/2);return}const mx=Math.max(10,...pts.map(q=>q.v||0));const Y=v=>Hh-bot-v/mx*(Hh-bot-12);const bw=(W-p-8)/pts.length;
- x.strokeStyle=cssv('--grid');for(const v of[0,4,8]){x.beginPath();x.moveTo(p,Y(v));x.lineTo(W,Y(v));x.stroke();x.fillText(v+'h',0,Y(v)+7)}
- pts.forEach((q,i)=>{const X=p+i*bw+bw*.18,w=bw*.64;if(q.v!==null){const gr=x.createLinearGradient(0,Y(q.v),0,Y(0));gr.addColorStop(0,q.v>=goal-.25?'#bda9ea':'#7a63c9');gr.addColorStop(1,'rgba(122,99,201,.35)');x.fillStyle=gr;const h=Y(0)-Y(q.v),r=Math.min(w/2,8);x.beginPath();x.roundRect?x.roundRect(X,Y(q.v),w,h,[r,r,2,2]):x.rect(X,Y(q.v),w,h);x.fill()}
-  if(pts.length<=7||i%5===0){x.fillStyle=cssv('--mu');const l=pts.length<=7?new Date(ymdToT(q.d)).toLocaleDateString([],{weekday:'short'}):new Date(ymdToT(q.d)).getDate()+'';x.fillText(l,X,Hh-4)}});
- x.strokeStyle='#ff9f0a';x.setLineDash([8,6]);x.lineWidth=2;x.beginPath();x.moveTo(p,Y(goal));x.lineTo(W,Y(goal));x.stroke();x.setLineDash([]);
+function barChart(c,pts,goal){const{x,W,H:Hh}=ChartTouch.fit(c,()=>barChart(c,pts,goal)),mute=cssv('--mu');
+ if(!pts.some(q=>q.v!==null)){x.fillStyle=mute;x.fillText('No sleep data in this range',4,Hh/2);return}const mx=Math.max(10,...pts.map(q=>q.v||0)),Y=v=>Hh-24-v/mx*(Hh-32);
+ const p=ChartTouch.axis(x,W,{list:[0,4,8],text:v=>v+'h'},Y,mute,cssv('--grid')),bw=(W-p)/pts.length;
+ pts.forEach((q,i)=>{const w=bw*.64,X=p+i*bw+(bw-w)/2;if(q.v!==null){const gr=x.createLinearGradient(0,Y(q.v),0,Y(0));gr.addColorStop(0,q.v>=goal-.25?'#bda9ea':'#7a63c9');gr.addColorStop(1,'rgba(122,99,201,.35)');x.fillStyle=gr;const h=Y(0)-Y(q.v),r=Math.min(w/2,h,6);x.beginPath();x.roundRect?x.roundRect(X,Y(q.v),w,h,[r,r,1,1]):x.rect(X,Y(q.v),w,h);x.fill()}
+  if(pts.length<=7){x.fillStyle=mute;x.textAlign='center';x.fillText(new Date(ymdToT(q.d)).toLocaleDateString([],{weekday:'short'}),X+w/2,Hh-4);x.textAlign='left'}});
+ if(pts.length>7)ChartTouch.dates(x,Hh,pts.map((q,i)=>[ymdToT(q.d),i===0?p:i===pts.length-1?W:p+i*bw+bw/2]),mute);
+ x.strokeStyle=cssv('--warn');x.setLineDash([5,4]);x.lineWidth=1.25;x.beginPath();x.moveTo(p,Y(goal));x.lineTo(W,Y(goal));x.stroke();x.setLineDash([]);
  ChartTouch.canvas(c,pts.map((q,i)=>q.v===null?null:{x:p+i*bw+bw/2,y:Y(q.v),label:`${new Date(ymdToT(q.d)).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})} · ${hm(q.v)}`}).filter(Boolean),'#4f7fdc')}
 // composition
 function compLatest(){const keys=['weightLb','bodyFatPct','leanMassLb','muscleMassLb','bmi','bodyWaterPct','visceralFat','bmr'];const o={};for(const k of keys)for(let i=H.days.length-1;i>=0;i--){const v=num(H.days[i][k]);if(v!==null){o[k]={v,date:H.days[i].date};break}}return o}
@@ -531,14 +532,14 @@ function compHTML(){const c=compLatest();const F=[['weightLb','Weight','lb'],['b
  const lf=leanFatSeries();
  return(F.length?`<h2>Composition</h2><div class="grid3" id="comp">${F.map(([k,l,u])=>`<div class="card" style="margin:0;padding:12px"><div class="k">${l}</div><div class="stat" style="font-size:21px">${k==='bmr'?fmtN(c[k].v):r1(c[k].v)}<span class="mu sm"> ${u}</span></div><div class="mu sm">${fmtD(ymdToT(c[k].date)).replace(/^\w+, /,'')}</div></div>`).join('')}</div>`:
  `<div class="card"><div class="k">Renpho</div><div class="mu sm" style="margin-top:4px">No scale data synced yet. Turn on Renpho → Apple Health (Renpho app › Settings › Apple Health) and body composition will show up here.</div></div>`)+
- `<div class="card"><div class="row sp"><div class="k">Lean vs fat mass</div><span class="mu sm">${lf.length} pts</span></div><canvas id="lfch" width="700" height="360" style="height:180px"></canvas><div class="row sm" style="gap:14px"><span><span style="color:#c0902f">●</span> lean</span><span><span style="color:#cc4b50">●</span> fat</span><span class="mu">own scales · goal: lean ↑, fat flat</span></div></div>`}
+ `<div class="card"><div class="row sp"><div class="k">Lean vs fat mass</div><span class="mu sm">${lf.length} pts</span></div><canvas id="lfch" style="height:180px"></canvas><div class="row sm" style="gap:14px"><span><span style="color:#c0902f">●</span> lean</span><span><span style="color:#cc4b50">●</span> fat</span><span class="mu">own scales · goal: lean ↑, fat flat</span></div></div>`}
 function drawLF(){const c=$('#lfch');if(!c)return;const s=leanFatSeries();if(s.length<1){lineChart(c,[],['#c0902f'],'Needs weigh-ins with body fat %');return}
- // two series on separate scales: draw lean, then fat overlay normalized
- const x=c.getContext('2d');const W=c.width,Hh=c.height,p=50;x.clearRect(0,0,W,Hh);x.font='600 21px -apple-system,Inter,"Segoe UI",sans-serif';
- const t0=s[0].t,t1=s[s.length-1].t;const X=t=>t1===t0?W/2:p+(t-t0)/(t1-t0)*(W-p*2);
- const sc=(k)=>{const v=s.map(q=>q[k]);let lo=Math.min(...v),hi=Math.max(...v);if(hi-lo<2){lo-=1;hi+=1}return v2=>Hh-30-(v2-lo)/(hi-lo)*(Hh-50)};const YL=sc('a'),YF=sc('b');
- x.fillStyle=cssv('--mu');x.fillText(r1(Math.max(...s.map(q=>q.a))),0,22);x.fillText(r1(Math.max(...s.map(q=>q.b))),W-44,22);
- for(const[k,Y,col]of[['a',YL,'#c0902f'],['b',YF,'#cc4b50']]){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=4;x.beginPath();s.forEach((q,i)=>i?x.lineTo(X(q.t),Y(q[k])):x.moveTo(X(q.t),Y(q[k])));x.stroke();s.forEach(q=>{x.beginPath();x.arc(X(q.t),Y(q[k]),4,0,7);x.fill()})}
+ // two series on separate scales: lean reads on the left, fat on the right
+ const{x,W,H:Hh}=ChartTouch.fit(c,drawLF),mute=cssv('--mu'),t0=s[0].t,t1=s[s.length-1].t;
+ const sc=k=>{const v=s.map(q=>q[k]),min=Math.min(...v),max=Math.max(...v);let lo=min,hi=max;if(hi-lo<2){lo-=1;hi+=1}return{ends:max===min?[max]:[max,min],Y:v2=>Hh-34-(v2-lo)/(hi-lo)*(Hh-50)}},A=sc('a'),B=sc('b'),YL=A.Y,YF=B.Y;
+ const wide=e=>Math.ceil(Math.max(...e.map(v=>x.measureText(r1(v)).width)))+12,l=wide(A.ends),r=W-wide(B.ends),X=t=>t1===t0?(l+r)/2:l+(t-t0)/(t1-t0)*(r-l);
+ x.fillStyle=mute;x.textBaseline='middle';x.textAlign='right';A.ends.forEach(v=>x.fillText(r1(v),l-9,YL(v)));x.textAlign='left';B.ends.forEach(v=>x.fillText(r1(v),r+9,YF(v)));x.textBaseline='alphabetic';ChartTouch.dates(x,Hh,s.map(q=>[q.t,X(q.t)]),mute);
+ for(const[k,Y,col]of[['a',YL,'#c0902f'],['b',YF,'#cc4b50']]){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=2;x.lineJoin='round';x.beginPath();s.forEach((q,i)=>i?x.lineTo(X(q.t),Y(q[k])):x.moveTo(X(q.t),Y(q[k])));x.stroke();s.forEach(q=>{x.beginPath();x.arc(X(q.t),Y(q[k]),2.5,0,7);x.fill()})}
  ChartTouch.canvas(c,s.map(q=>({x:X(q.t),y:YL(q.a),label:`${new Date(q.t).toLocaleDateString([],{month:'short',day:'numeric'})} · lean ${q.a} · fat ${q.b} lb`})),'#c0902f')}
 
 // ===== v5: Consistency + meal prep savings =====
